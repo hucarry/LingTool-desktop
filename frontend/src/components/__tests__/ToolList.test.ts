@@ -1,10 +1,10 @@
-import { mount } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
-import { createPinia, setActivePinia } from 'pinia'
+import { mount } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import { createPinia, setActivePinia } from 'pinia';
 
-import ToolList from '../ToolList.vue'
-import { useSettingsStore } from '../../stores/settings'
-import type { ToolItem } from '../../types'
+import ToolList from '../ToolList.vue';
+import { useSettingsStore } from '../../stores/settings';
+import type { ToolItem } from '../../types';
 
 const tools: ToolItem[] = [
   {
@@ -29,13 +29,13 @@ const tools: ToolItem[] = [
     pathExists: false,
     valid: false,
   },
-]
+];
 
 describe('ToolList', () => {
   it('filters tools by search keyword', async () => {
-    const pinia = createPinia()
-    setActivePinia(pinia)
-    useSettingsStore().setLocale('en-US')
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    useSettingsStore().setLocale('en-US');
 
     const wrapper = mount(ToolList, {
       props: {
@@ -47,20 +47,20 @@ describe('ToolList', () => {
           teleport: true,
         },
       },
-    })
+    });
 
-    const search = wrapper.find('input[type="search"]')
-    await search.setValue('broken')
+    const search = wrapper.find('input[type="search"]');
+    await search.setValue('broken');
 
-    expect(wrapper.text()).toContain('Broken Tool')
-    expect(wrapper.text()).not.toContain('Alpha Tool')
-  })
+    expect(wrapper.text()).toContain('Broken Tool');
+    expect(wrapper.text()).not.toContain('Alpha Tool');
+  });
 
   it('emits delete for selected items', async () => {
-    const pinia = createPinia()
-    setActivePinia(pinia)
-    useSettingsStore().setLocale('en-US')
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    useSettingsStore().setLocale('en-US');
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
     const wrapper = mount(ToolList, {
       props: {
         tools,
@@ -71,13 +71,16 @@ describe('ToolList', () => {
           teleport: true,
         },
       },
-    })
+    });
 
-    const checkboxes = wrapper.findAll('input[type="checkbox"]')
-    await checkboxes[1]?.setValue(true)
-    await wrapper.findAll('button').find((button) => button.text().includes('Delete Selected'))?.trigger('click')
+    const checkboxes = wrapper.findAll('input[type="checkbox"]');
+    await checkboxes[1]?.setValue(true);
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('Delete Selected'))
+      ?.trigger('click');
 
-    expect(wrapper.emitted('deleteTools')?.[0]).toEqual([['alpha']])
-    confirmSpy.mockRestore()
-  })
-})
+    expect(wrapper.emitted('deleteTools')?.[0]).toEqual([['alpha']]);
+    confirmSpy.mockRestore();
+  });
+});

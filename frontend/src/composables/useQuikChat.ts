@@ -1,39 +1,39 @@
-import { ref } from 'vue'
+import { ref } from 'vue';
 
 export interface QuikChatMessage {
-  msgid: number
-  content: string
-  userString: string
-  align: 'left' | 'right'
+  msgid: number;
+  content: string;
+  userString: string;
+  align: 'left' | 'right';
 }
 
-let nextMessageId = 1
+let nextMessageId = 1;
 
 export function useQuikChat() {
-  const messages = ref<QuikChatMessage[]>([])
+  const messages = ref<QuikChatMessage[]>([]);
 
   function addMessage(message: Omit<QuikChatMessage, 'msgid'>): QuikChatMessage {
     const nextMessage = {
       ...message,
       msgid: nextMessageId++,
-    }
+    };
 
-    messages.value.push(nextMessage)
-    return nextMessage
+    messages.value.push(nextMessage);
+    return nextMessage;
   }
 
   function appendMessage(messageId: number, content: string): void {
-    const message = messages.value.find((item) => item.msgid === messageId)
+    const message = messages.value.find((item) => item.msgid === messageId);
     if (!message) {
-      return
+      return;
     }
 
-    message.content += content
+    message.content += content;
   }
 
   return {
     messages,
     addMessage,
     appendMessage,
-  }
+  };
 }

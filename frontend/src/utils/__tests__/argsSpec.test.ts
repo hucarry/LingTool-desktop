@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest';
 
 import {
   buildArgsSpecFromStructuredFields,
   buildLegacyArgsTemplate,
   extractStructuredArgFields,
-} from '../argsSpec'
+} from '../argsSpec';
 
 describe('argsSpec structured editor helpers', () => {
   it('extracts editable structured fields from a compatible args spec', () => {
@@ -22,9 +22,9 @@ describe('argsSpec structured editor helpers', () => {
           { kind: 'switch', field: 'verbose', whenTrue: '--verbose' },
         ],
       },
-    })
+    });
 
-    expect(extraction.compatible).toBe(true)
+    expect(extraction.compatible).toBe(true);
     expect(extraction.fields).toEqual([
       expect.objectContaining({
         name: 'input',
@@ -37,8 +37,8 @@ describe('argsSpec structured editor helpers', () => {
         token: '--verbose',
         kind: 'flag',
       }),
-    ])
-  })
+    ]);
+  });
 
   it('builds args spec and legacy template from structured editor rows', () => {
     const spec = buildArgsSpecFromStructuredFields([
@@ -64,7 +64,7 @@ describe('argsSpec structured editor helpers', () => {
         placeholder: '',
         optionsText: 'JSON=json\nCSV=csv',
       },
-    ])
+    ]);
 
     expect(spec).toMatchObject({
       version: 1,
@@ -94,7 +94,7 @@ describe('argsSpec structured editor helpers', () => {
         { kind: 'literal', value: '--format' },
         { kind: 'field', field: 'format', omitWhenEmpty: true },
       ],
-    })
-    expect(buildLegacyArgsTemplate(spec, '')).toBe('--input {input} --format {format}')
-  })
-})
+    });
+    expect(buildLegacyArgsTemplate(spec, '')).toBe('--input {input} --format {format}');
+  });
+});

@@ -1,23 +1,23 @@
 <script setup lang="ts">
-import UiBadge from '../ui/UiBadge.vue'
-import UiButton from '../ui/UiButton.vue'
-import { useI18n } from '../../composables/useI18n'
-import type { ToolItem } from '../../types'
+import UiBadge from '../ui/UiBadge.vue';
+import UiButton from '../ui/UiButton.vue';
+import { useI18n } from '../../composables/useI18n';
+import type { ToolItem } from '../../types';
 
 defineProps<{
-  tool: ToolItem
-  selected: boolean
-  busy?: boolean
-}>()
+  tool: ToolItem;
+  selected: boolean;
+  busy?: boolean;
+}>();
 
 const emit = defineEmits<{
-  (e: 'open'): void
-  (e: 'toggleSelect', checked: boolean): void
-  (e: 'edit'): void
-  (e: 'run'): void
-}>()
+  (e: 'open'): void;
+  (e: 'toggleSelect', checked: boolean): void;
+  (e: 'edit'): void;
+  (e: 'run'): void;
+}>();
 
-const { t } = useI18n()
+const { t } = useI18n();
 </script>
 
 <template>
@@ -53,8 +53,12 @@ const { t } = useI18n()
             stroke-width="1.7"
             aria-hidden="true"
           >
-            <path d="M9 4h3.5A3.5 3.5 0 0 1 16 7.5V10H9a2 2 0 0 0-2 2v1.5A3.5 3.5 0 0 0 10.5 17H14" />
-            <path d="M15 20h-3.5A3.5 3.5 0 0 1 8 16.5V14h7a2 2 0 0 0 2-2v-1.5A3.5 3.5 0 0 0 13.5 7H10" />
+            <path
+              d="M9 4h3.5A3.5 3.5 0 0 1 16 7.5V10H9a2 2 0 0 0-2 2v1.5A3.5 3.5 0 0 0 10.5 17H14"
+            />
+            <path
+              d="M15 20h-3.5A3.5 3.5 0 0 1 8 16.5V14h7a2 2 0 0 0 2-2v-1.5A3.5 3.5 0 0 0 13.5 7H10"
+            />
             <circle cx="10" cy="7.5" r=".75" fill="currentColor" stroke="none" />
             <circle cx="14" cy="16.5" r=".75" fill="currentColor" stroke="none" />
           </svg>
@@ -129,16 +133,27 @@ const { t } = useI18n()
         <UiBadge tone="warning">{{ t('tools.invalidPath') }}</UiBadge>
         <p class="mt-1.5 text-[11px] leading-4 text-foreground">{{ t('tools.invalidHint') }}</p>
       </div>
-
     </div>
 
     <footer class="mt-2.5 flex items-end justify-between gap-2" @click.stop>
       <div class="flex min-w-0 flex-wrap gap-1">
-        <UiBadge v-for="tag in tool.tags" :key="tag" tone="accent" class="min-h-5! px-1.5 py-0 text-[10px] leading-none">{{ tag }}</UiBadge>
+        <UiBadge
+          v-for="tag in tool.tags"
+          :key="tag"
+          tone="accent"
+          class="min-h-5! px-1.5 py-0 text-[10px] leading-none"
+          >{{ tag }}</UiBadge
+        >
       </div>
 
       <div class="flex shrink-0 gap-1">
-        <UiButton size="sm" class="min-h-6! px-2! text-[11px]!" :disabled="busy" @click="emit('edit')">{{ t('tools.edit') }}</UiButton>
+        <UiButton
+          size="sm"
+          class="min-h-6! px-2! text-[11px]!"
+          :disabled="busy"
+          @click="emit('edit')"
+          >{{ t('tools.edit') }}</UiButton
+        >
         <UiButton
           size="sm"
           class="min-h-6! px-2! text-[11px]!"
@@ -146,7 +161,13 @@ const { t } = useI18n()
           :disabled="busy"
           @click="tool.valid ? emit('run') : emit('edit')"
         >
-          {{ tool.valid ? (tool.type === 'url' ? t('runner.openLink') : t('tools.run')) : t('tools.fixPath') }}
+          {{
+            tool.valid
+              ? tool.type === 'url'
+                ? t('runner.openLink')
+                : t('tools.run')
+              : t('tools.fixPath')
+          }}
         </UiButton>
       </div>
     </footer>

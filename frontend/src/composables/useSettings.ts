@@ -1,10 +1,10 @@
-import { storeToRefs } from 'pinia'
+import { storeToRefs } from 'pinia';
 
-import { useSettingsStore } from '../stores/settings'
+import { useSettingsStore } from '../stores/settings';
 
 export function useSettings() {
-  const settingsStore = useSettingsStore()
-  const refs = storeToRefs(settingsStore)
+  const settingsStore = useSettingsStore();
+  const refs = storeToRefs(settingsStore);
 
   return {
     ...refs,
@@ -14,5 +14,5 @@ export function useSettings() {
     setDefaultPythonPath: settingsStore.setDefaultPythonPath,
     clearDefaultPythonPath: settingsStore.clearDefaultPythonPath,
     exportDiagnosticBundle: settingsStore.exportDiagnosticBundle,
-  }
+  };
 }

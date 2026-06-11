@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-import { storeToRefs } from 'pinia'
+import { onMounted } from 'vue';
+import { storeToRefs } from 'pinia';
 
-import PythonPackagePanel from '../components/PythonPackagePanel.vue'
-import { usePythonStore } from '../stores/python'
+import PythonPackagePanel from '../components/PythonPackagePanel.vue';
+import { usePythonStore } from '../stores/python';
 
-const pythonStore = usePythonStore()
+const pythonStore = usePythonStore();
 const {
   packagePythonPath,
   pythonPackages,
@@ -14,13 +14,13 @@ const {
   pythonOperationPackage,
   pythonOperationAction,
   pythonPackageStatus,
-} = storeToRefs(pythonStore)
+} = storeToRefs(pythonStore);
 
 onMounted(() => {
   if (!loadingPythonPackages.value && pythonPackages.value.length === 0) {
-    pythonStore.refreshPythonPackages()
+    pythonStore.refreshPythonPackages();
   }
-})
+});
 </script>
 
 <template>
@@ -36,8 +36,8 @@ onMounted(() => {
       @browse-python="pythonStore.pickPythonForPackages"
       @use-system-python="
         () => {
-          pythonStore.useSystemPythonPath()
-          pythonStore.refreshPythonPackages()
+          pythonStore.useSystemPythonPath();
+          pythonStore.refreshPythonPackages();
         }
       "
       @refresh-packages="pythonStore.refreshPythonPackages"

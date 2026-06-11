@@ -1,106 +1,113 @@
-import type { ArgFieldKind, ArgFieldOption, ArgFieldSpec, ArgsSpecV1, ArgTokenSpec, ToolItem } from '../types'
+import type {
+  ArgFieldKind,
+  ArgFieldOption,
+  ArgFieldSpec,
+  ArgsSpecV1,
+  ArgTokenSpec,
+  ToolItem,
+} from '../types';
 
-const PLACEHOLDER_REGEX = /\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g
+const PLACEHOLDER_REGEX = /\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g;
 
 export interface RunnerArgField {
-  name: string
-  label: string
-  description?: string
-  kind: ArgFieldKind
-  required: boolean
-  defaultValue: string
-  placeholder: string
-  options: Array<{ label: string; value: string }>
+  name: string;
+  label: string;
+  description?: string;
+  kind: ArgFieldKind;
+  required: boolean;
+  defaultValue: string;
+  placeholder: string;
+  options: Array<{ label: string; value: string }>;
 }
 
 export interface StructuredArgFieldDraft {
-  name: string
-  label: string
-  description: string
-  kind: ArgFieldKind
-  token: string
-  required: boolean
-  defaultValue: string
-  placeholder: string
-  optionsText: string
+  name: string;
+  label: string;
+  description: string;
+  kind: ArgFieldKind;
+  token: string;
+  required: boolean;
+  defaultValue: string;
+  placeholder: string;
+  optionsText: string;
 }
 
 export interface StructuredArgFieldExtraction {
-  fields: StructuredArgFieldDraft[]
-  compatible: boolean
+  fields: StructuredArgFieldDraft[];
+  compatible: boolean;
 }
 
 function splitCommandLine(input: string): string[] {
-  const tokens: string[] = []
-  let current = ''
-  let quote: '"' | "'" | null = null
+  const tokens: string[] = [];
+  let current = '';
+  let quote: '"' | "'" | null = null;
 
   for (let index = 0; index < input.length; index += 1) {
-    const char = input[index]!
+    const char = input[index]!;
 
     if (quote) {
       if (char === quote) {
-        quote = null
+        quote = null;
       } else {
-        current += char
+        current += char;
       }
-      continue
+      continue;
     }
 
     if (char === '"' || char === "'") {
-      quote = char
-      continue
+      quote = char;
+      continue;
     }
 
     if (/\s/.test(char)) {
       if (current.length > 0) {
-        tokens.push(current)
-        current = ''
+        tokens.push(current);
+        current = '';
       }
-      continue
+      continue;
     }
 
-    current += char
+    current += char;
   }
 
   if (current.length > 0) {
-    tokens.push(current)
+    tokens.push(current);
   }
 
-  return tokens
+  return tokens;
 }
 
 function normalizeFieldKind(kind?: string): ArgFieldKind {
   switch (kind?.trim().toLowerCase()) {
     case 'path':
-      return 'path'
+      return 'path';
     case 'number':
-      return 'number'
+      return 'number';
     case 'flag':
-      return 'flag'
+      return 'flag';
     case 'select':
-      return 'select'
+      return 'select';
     case 'secret':
-      return 'secret'
+      return 'secret';
     default:
-      return 'text'
+      return 'text';
   }
 }
 
 function normalizeTokenKind(kind?: string): ArgTokenSpec['kind'] {
   switch (kind?.trim().toLowerCase()) {
     case 'field':
-      return 'field'
+      return 'field';
     case 'switch':
-      return 'switch'
+      return 'switch';
     default:
-      return 'literal'
+      return 'literal';
   }
 }
 
 function normalizeOptional(value?: string): string | undefined {
-  const trimmed = value?.trim()
-  return trimmed ? trimmed : undefined
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
 }
 
 function toCliOptionName(name: string): string {
@@ -109,19 +116,19 @@ function toCliOptionName(name: string): string {
     .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
     .replace(/[^a-zA-Z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .toLowerCase()
+    .toLowerCase();
 
-  return normalized ? `--${normalized}` : ''
+  return normalized ? `--${normalized}` : '';
 }
 
 function formatArgOptions(options?: ArgFieldOption[]): string {
   return (options ?? [])
     .map((option) => {
-      const label = option.label?.trim() || option.value.trim()
-      const value = option.value.trim()
-      return label === value ? value : `${label}=${value}`
+      const label = option.label?.trim() || option.value.trim();
+      const value = option.value.trim();
+      return label === value ? value : `${label}=${value}`;
     })
-    .join('\n')
+    .join('\n');
 }
 
 function parseArgOptions(optionsText: string): ArgFieldOption[] {
@@ -130,26 +137,26 @@ function parseArgOptions(optionsText: string): ArgFieldOption[] {
     .map((line) => line.trim())
     .filter(Boolean)
     .reduce<ArgFieldOption[]>((list, line) => {
-      const separator = line.indexOf('=')
-      const label = separator >= 0 ? line.slice(0, separator).trim() : line
-      const value = separator >= 0 ? line.slice(separator + 1).trim() : line
+      const separator = line.indexOf('=');
+      const label = separator >= 0 ? line.slice(0, separator).trim() : line;
+      const value = separator >= 0 ? line.slice(separator + 1).trim() : line;
 
       if (!value || list.some((option) => option.value === value)) {
-        return list
+        return list;
       }
 
       list.push({
         label: label || value,
         value,
-      })
+      });
 
-      return list
-    }, [])
+      return list;
+    }, []);
 }
 
 function createStructuredDraft(field?: Partial<StructuredArgFieldDraft>): StructuredArgFieldDraft {
-  const name = normalizeOptional(field?.name) ?? ''
-  const kind = normalizeFieldKind(field?.kind)
+  const name = normalizeOptional(field?.name) ?? '';
+  const kind = normalizeFieldKind(field?.kind);
   return {
     name,
     label: normalizeOptional(field?.label) ?? '',
@@ -160,7 +167,7 @@ function createStructuredDraft(field?: Partial<StructuredArgFieldDraft>): Struct
     defaultValue: normalizeOptional(field?.defaultValue) ?? (kind === 'flag' ? 'false' : ''),
     placeholder: normalizeOptional(field?.placeholder) ?? '',
     optionsText: normalizeOptional(field?.optionsText) ?? '',
-  }
+  };
 }
 
 function isTruthy(value?: string): boolean {
@@ -169,9 +176,9 @@ function isTruthy(value?: string): boolean {
     case 'true':
     case 'yes':
     case 'on':
-      return true
+      return true;
     default:
-      return false
+      return false;
   }
 }
 
@@ -186,116 +193,113 @@ function createDraftFromField(field: ArgFieldSpec): StructuredArgFieldDraft {
     defaultValue: field.defaultValue,
     placeholder: field.placeholder,
     optionsText: formatArgOptions(field.options),
-  })
+  });
 }
 
 function normalizeDraftName(name: string): string {
-  return name.trim().replace(/[^a-zA-Z0-9_]+/g, '_').replace(/^_+|_+$/g, '')
+  return name
+    .trim()
+    .replace(/[^a-zA-Z0-9_]+/g, '_')
+    .replace(/^_+|_+$/g, '');
 }
 
 function renderLegacyToken(token: ArgTokenSpec): string {
   switch (token.kind) {
     case 'literal':
-      return token.value
+      return token.value;
     case 'field':
-      return `${token.prefix ?? ''}{${token.field}}${token.suffix ?? ''}`
+      return `${token.prefix ?? ''}{${token.field}}${token.suffix ?? ''}`;
     case 'switch':
-      return `{${token.field}}`
+      return `{${token.field}}`;
     default:
-      return ''
+      return '';
   }
 }
 
 function convertLegacyTokenToSpec(token: string): ArgTokenSpec | null {
-  const matches = [...token.matchAll(PLACEHOLDER_REGEX)]
+  const matches = [...token.matchAll(PLACEHOLDER_REGEX)];
   if (matches.length === 0) {
     return {
       kind: 'literal',
       value: token,
-    }
+    };
   }
 
   if (matches.length === 1) {
-    const match = matches[0]!
-    const fullMatch = match[0]
-    const field = match[1] ?? ''
-    const start = match.index ?? 0
-    const end = start + fullMatch.length
+    const match = matches[0]!;
+    const fullMatch = match[0];
+    const field = match[1] ?? '';
+    const start = match.index ?? 0;
+    const end = start + fullMatch.length;
     return {
       kind: 'field',
       field,
       prefix: start > 0 ? token.slice(0, start) : undefined,
       suffix: end < token.length ? token.slice(end) : undefined,
       omitWhenEmpty: false,
-    }
+    };
   }
 
-  return null
+  return null;
 }
 
-function buildArgumentsFromTemplate(
-  template: string,
-  values: Record<string, string>,
-): string[] {
+function buildArgumentsFromTemplate(template: string, values: Record<string, string>): string[] {
   if (!template.trim()) {
-    return []
+    return [];
   }
 
   return splitCommandLine(template).map((token) =>
-    token.replace(PLACEHOLDER_REGEX, (_, key: string) => values[key] ?? ''),
-  )
+    token.replace(PLACEHOLDER_REGEX, (_, key: string) => values[key] ?? '')
+  );
 }
 
-function buildArgumentsFromSpec(
-  spec: ArgsSpecV1,
-  values: Record<string, string>,
-): string[] {
-  const fieldMap = new Map(spec.fields.map((field) => [field.name, field]))
-  const resolved: string[] = []
+function buildArgumentsFromSpec(spec: ArgsSpecV1, values: Record<string, string>): string[] {
+  const fieldMap = new Map(spec.fields.map((field) => [field.name, field]));
+  const resolved: string[] = [];
 
   for (const token of spec.argv) {
     if (token.kind === 'literal') {
       if (token.value.trim()) {
-        resolved.push(token.value)
+        resolved.push(token.value);
       }
-      continue
+      continue;
     }
 
     if (token.kind === 'field') {
-      const explicit = values[token.field] ?? ''
-      const fallback = fieldMap.get(token.field)?.defaultValue ?? ''
-      const fieldValue = explicit || fallback
-      const rendered = `${token.prefix ?? ''}${fieldValue}${token.suffix ?? ''}`
+      const explicit = values[token.field] ?? '';
+      const fallback = fieldMap.get(token.field)?.defaultValue ?? '';
+      const fieldValue = explicit || fallback;
+      const rendered = `${token.prefix ?? ''}${fieldValue}${token.suffix ?? ''}`;
 
       if (!fieldValue && token.omitWhenEmpty !== false) {
-        continue
+        continue;
       }
 
-      resolved.push(rendered)
-      continue
+      resolved.push(rendered);
+      continue;
     }
 
-    const explicit = values[token.field] ?? fieldMap.get(token.field)?.defaultValue ?? ''
-    const selected = isTruthy(explicit) ? token.whenTrue : token.whenFalse
+    const explicit = values[token.field] ?? fieldMap.get(token.field)?.defaultValue ?? '';
+    const selected = isTruthy(explicit) ? token.whenTrue : token.whenFalse;
     if (selected?.trim()) {
-      resolved.push(selected)
+      resolved.push(selected);
     }
   }
 
-  return resolved
+  return resolved;
 }
 
 export function normalizeArgsSpec(spec?: ArgsSpecV1 | null): ArgsSpecV1 | undefined {
   if (!spec) {
-    return undefined
+    return undefined;
   }
 
   const fields = (spec.fields ?? [])
     .filter((field) => field?.name?.trim())
     .reduce<ArgFieldSpec[]>((list, field) => {
-      const normalizedName = field.name.trim()
+      const normalizedName = field.name.trim();
       if (list.some((item) => item.name.toLowerCase() === normalizedName.toLowerCase())) {
-        return list
+        return list;
       }
 
       list.push({
@@ -312,21 +316,21 @@ export function normalizeArgsSpec(spec?: ArgsSpecV1 | null): ArgsSpecV1 | undefi
             label: option.label?.trim() || option.value.trim(),
             value: option.value.trim(),
           })),
-      })
+      });
 
-      return list
-    }, [])
+      return list;
+    }, []);
 
   const argv = (spec.argv ?? [])
     .map((token): ArgTokenSpec | null => {
-      const kind = normalizeTokenKind((token as { kind?: string }).kind)
+      const kind = normalizeTokenKind((token as { kind?: string }).kind);
       if (kind === 'literal') {
-        const value = 'value' in token ? normalizeOptional(token.value) : undefined
-        return value ? { kind, value } : null
+        const value = 'value' in token ? normalizeOptional(token.value) : undefined;
+        return value ? { kind, value } : null;
       }
 
       if (kind === 'field') {
-        const field = 'field' in token ? normalizeOptional(token.field) : undefined
+        const field = 'field' in token ? normalizeOptional(token.field) : undefined;
         return field
           ? {
               kind,
@@ -335,12 +339,12 @@ export function normalizeArgsSpec(spec?: ArgsSpecV1 | null): ArgsSpecV1 | undefi
               suffix: 'suffix' in token ? normalizeOptional(token.suffix) : undefined,
               omitWhenEmpty: 'omitWhenEmpty' in token ? token.omitWhenEmpty !== false : true,
             }
-          : null
+          : null;
       }
 
-      const field = 'field' in token ? normalizeOptional(token.field) : undefined
-      const whenTrue = 'whenTrue' in token ? normalizeOptional(token.whenTrue) : undefined
-      const whenFalse = 'whenFalse' in token ? normalizeOptional(token.whenFalse) : undefined
+      const field = 'field' in token ? normalizeOptional(token.field) : undefined;
+      const whenTrue = 'whenTrue' in token ? normalizeOptional(token.whenTrue) : undefined;
+      const whenFalse = 'whenFalse' in token ? normalizeOptional(token.whenFalse) : undefined;
       return field && (whenTrue || whenFalse)
         ? {
             kind,
@@ -348,155 +352,158 @@ export function normalizeArgsSpec(spec?: ArgsSpecV1 | null): ArgsSpecV1 | undefi
             whenTrue: whenTrue ?? '',
             whenFalse,
           }
-        : null
+        : null;
     })
-    .filter((token): token is ArgTokenSpec => token !== null)
+    .filter((token): token is ArgTokenSpec => token !== null);
 
   if (fields.length === 0 && argv.length === 0) {
-    return undefined
+    return undefined;
   }
 
   return {
     version: 1,
     fields,
     argv,
-  }
+  };
 }
 
 export function inferArgsSpecFromTemplate(template?: string): ArgsSpecV1 | undefined {
-  const trimmedTemplate = template?.trim()
+  const trimmedTemplate = template?.trim();
   if (!trimmedTemplate) {
-    return undefined
+    return undefined;
   }
 
-  const seen = new Set<string>()
-  const fields: ArgFieldSpec[] = []
+  const seen = new Set<string>();
+  const fields: ArgFieldSpec[] = [];
   for (const match of trimmedTemplate.matchAll(PLACEHOLDER_REGEX)) {
-    const name = match[1]
+    const name = match[1];
     if (name && !seen.has(name)) {
-      seen.add(name)
+      seen.add(name);
       fields.push({
         name,
         kind: 'text',
-      })
+      });
     }
   }
 
-  const argv: ArgTokenSpec[] = []
+  const argv: ArgTokenSpec[] = [];
   for (const token of splitCommandLine(trimmedTemplate)) {
-    const converted = convertLegacyTokenToSpec(token)
+    const converted = convertLegacyTokenToSpec(token);
     if (!converted) {
       return {
         version: 1,
         fields,
         argv: [],
-      }
+      };
     }
 
-    argv.push(converted)
+    argv.push(converted);
   }
 
   return {
     version: 1,
     fields,
     argv,
-  }
+  };
 }
 
 export function buildLegacyArgsTemplate(spec?: ArgsSpecV1 | null, fallback = ''): string {
-  const normalized = normalizeArgsSpec(spec)
+  const normalized = normalizeArgsSpec(spec);
   if (!normalized || normalized.argv.length === 0) {
-    return fallback.trim()
+    return fallback.trim();
   }
 
-  return normalized.argv.map(renderLegacyToken).join(' ').trim()
+  return normalized.argv.map(renderLegacyToken).join(' ').trim();
 }
 
 export function extractStructuredArgFields(
-  source: Pick<ToolItem, 'argsTemplate' | 'argsSpec'> | { argsTemplate?: string; argsSpec?: ArgsSpecV1 | null },
+  source:
+    | Pick<ToolItem, 'argsTemplate' | 'argsSpec'>
+    | { argsTemplate?: string; argsSpec?: ArgsSpecV1 | null }
 ): StructuredArgFieldExtraction {
-  const normalizedSpec = normalizeArgsSpec(source.argsSpec) ?? inferArgsSpecFromTemplate(source.argsTemplate)
+  const normalizedSpec =
+    normalizeArgsSpec(source.argsSpec) ?? inferArgsSpecFromTemplate(source.argsTemplate);
   if (!normalizedSpec) {
     return {
       fields: [],
       compatible: true,
-    }
+    };
   }
 
-  const drafts = normalizedSpec.fields.map((field) => createDraftFromField(field))
-  const fieldIndex = new Map(drafts.map((field, index) => [field.name, index]))
-  const consumed = new Set<number>()
-  let compatible = true
+  const drafts = normalizedSpec.fields.map((field) => createDraftFromField(field));
+  const fieldIndex = new Map(drafts.map((field, index) => [field.name, index]));
+  const consumed = new Set<number>();
+  let compatible = true;
 
   for (let index = 0; index < normalizedSpec.argv.length; index += 1) {
-    const token = normalizedSpec.argv[index]!
+    const token = normalizedSpec.argv[index]!;
     if (consumed.has(index)) {
-      continue
+      continue;
     }
 
     if (token.kind === 'switch') {
-      const targetIndex = fieldIndex.get(token.field)
+      const targetIndex = fieldIndex.get(token.field);
       if (targetIndex === undefined || drafts[targetIndex]!.kind !== 'flag') {
-        compatible = false
-        break
+        compatible = false;
+        break;
       }
 
-      drafts[targetIndex]!.token = token.whenTrue
-      consumed.add(index)
-      continue
+      drafts[targetIndex]!.token = token.whenTrue;
+      consumed.add(index);
+      continue;
     }
 
     if (token.kind !== 'field') {
-      continue
+      continue;
     }
 
-    const targetIndex = fieldIndex.get(token.field)
+    const targetIndex = fieldIndex.get(token.field);
     if (targetIndex === undefined) {
-      compatible = false
-      break
+      compatible = false;
+      break;
     }
 
-    const draft = drafts[targetIndex]!
-    draft.required = token.omitWhenEmpty === false || draft.required
+    const draft = drafts[targetIndex]!;
+    draft.required = token.omitWhenEmpty === false || draft.required;
 
     if (token.suffix) {
-      compatible = false
-      break
+      compatible = false;
+      break;
     }
 
     if (token.prefix) {
-      draft.token = token.prefix
-      consumed.add(index)
-      continue
+      draft.token = token.prefix;
+      consumed.add(index);
+      continue;
     }
 
-    const previous = index > 0 ? normalizedSpec.argv[index - 1] : undefined
+    const previous = index > 0 ? normalizedSpec.argv[index - 1] : undefined;
     if (previous?.kind === 'literal' && !consumed.has(index - 1)) {
-      draft.token = previous.value
-      consumed.add(index - 1)
-      consumed.add(index)
-      continue
+      draft.token = previous.value;
+      consumed.add(index - 1);
+      consumed.add(index);
+      continue;
     }
 
-    draft.token = ''
-    consumed.add(index)
+    draft.token = '';
+    consumed.add(index);
   }
 
   if (compatible) {
     for (let index = 0; index < normalizedSpec.argv.length; index += 1) {
-      const token = normalizedSpec.argv[index]!
+      const token = normalizedSpec.argv[index]!;
       if (consumed.has(index)) {
-        continue
+        continue;
       }
 
       if (token.kind === 'literal' && token.value.trim()) {
-        compatible = false
-        break
+        compatible = false;
+        break;
       }
 
       if (token.kind !== 'literal') {
-        compatible = false
-        break
+        compatible = false;
+        break;
       }
     }
   }
@@ -504,18 +511,20 @@ export function extractStructuredArgFields(
   return {
     fields: compatible ? drafts : normalizedSpec.fields.map((field) => createDraftFromField(field)),
     compatible,
-  }
+  };
 }
 
-export function buildArgsSpecFromStructuredFields(fields: StructuredArgFieldDraft[]): ArgsSpecV1 | undefined {
+export function buildArgsSpecFromStructuredFields(
+  fields: StructuredArgFieldDraft[]
+): ArgsSpecV1 | undefined {
   const normalizedFields = fields
     .map((field) => {
-      const name = normalizeDraftName(field.name)
+      const name = normalizeDraftName(field.name);
       if (!name) {
-        return null
+        return null;
       }
 
-      const kind = normalizeFieldKind(field.kind)
+      const kind = normalizeFieldKind(field.kind);
       return {
         name,
         label: normalizeOptional(field.label),
@@ -523,15 +532,16 @@ export function buildArgsSpecFromStructuredFields(fields: StructuredArgFieldDraf
         kind,
         token: normalizeOptional(field.token),
         required: kind === 'flag' ? false : field.required === true,
-        defaultValue: normalizeOptional(field.defaultValue) ?? (kind === 'flag' ? 'false' : undefined),
+        defaultValue:
+          normalizeOptional(field.defaultValue) ?? (kind === 'flag' ? 'false' : undefined),
         placeholder: normalizeOptional(field.placeholder),
         options: kind === 'select' ? parseArgOptions(field.optionsText) : [],
-      }
+      };
     })
-    .filter((field): field is NonNullable<typeof field> => field !== null)
+    .filter((field): field is NonNullable<typeof field> => field !== null);
 
   if (normalizedFields.length === 0) {
-    return undefined
+    return undefined;
   }
 
   const fieldsSpec: ArgFieldSpec[] = normalizedFields.map((field) => ({
@@ -543,18 +553,18 @@ export function buildArgsSpecFromStructuredFields(fields: StructuredArgFieldDraf
     defaultValue: field.defaultValue,
     placeholder: field.placeholder,
     options: field.options,
-  }))
+  }));
 
-  const argv: ArgTokenSpec[] = []
+  const argv: ArgTokenSpec[] = [];
   for (const field of normalizedFields) {
-    const token = field.token?.trim() ?? ''
+    const token = field.token?.trim() ?? '';
     if (field.kind === 'flag') {
       argv.push({
         kind: 'switch',
         field: field.name,
         whenTrue: token || toCliOptionName(field.name),
-      })
-      continue
+      });
+      continue;
     }
 
     if (!token) {
@@ -562,8 +572,8 @@ export function buildArgsSpecFromStructuredFields(fields: StructuredArgFieldDraf
         kind: 'field',
         field: field.name,
         omitWhenEmpty: field.required !== true,
-      })
-      continue
+      });
+      continue;
     }
 
     if (token.endsWith('=')) {
@@ -572,34 +582,36 @@ export function buildArgsSpecFromStructuredFields(fields: StructuredArgFieldDraf
         field: field.name,
         prefix: token,
         omitWhenEmpty: field.required !== true,
-      })
-      continue
+      });
+      continue;
     }
 
     argv.push({
       kind: 'literal',
       value: token,
-    })
+    });
     argv.push({
       kind: 'field',
       field: field.name,
       omitWhenEmpty: field.required !== true,
-    })
+    });
   }
 
   return normalizeArgsSpec({
     version: 1,
     fields: fieldsSpec,
     argv,
-  })
+  });
 }
 
 export function extractArgumentFields(
-  source: Pick<ToolItem, 'argsTemplate' | 'argsSpec'> | { argsTemplate?: string; argsSpec?: ArgsSpecV1 | null },
+  source:
+    | Pick<ToolItem, 'argsTemplate' | 'argsSpec'>
+    | { argsTemplate?: string; argsSpec?: ArgsSpecV1 | null }
 ): RunnerArgField[] {
-  const normalizedSpec = normalizeArgsSpec(source.argsSpec)
-  const inferred = normalizedSpec ?? inferArgsSpecFromTemplate(source.argsTemplate)
-  const fields = inferred?.fields ?? []
+  const normalizedSpec = normalizeArgsSpec(source.argsSpec);
+  const inferred = normalizedSpec ?? inferArgsSpecFromTemplate(source.argsTemplate);
+  const fields = inferred?.fields ?? [];
 
   return fields.map((field) => ({
     name: field.name,
@@ -609,41 +621,44 @@ export function extractArgumentFields(
     required: field.required === true,
     defaultValue: field.defaultValue ?? (field.kind === 'flag' ? 'false' : ''),
     placeholder: field.placeholder ?? '',
-    options: field.kind === 'flag'
-      ? [
-          { label: 'false', value: 'false' },
-          { label: 'true', value: 'true' },
-        ]
-      : field.options ?? [],
-  }))
+    options:
+      field.kind === 'flag'
+        ? [
+            { label: 'false', value: 'false' },
+            { label: 'true', value: 'true' },
+          ]
+        : (field.options ?? []),
+  }));
 }
 
 export function buildArgumentTokens(
-  source: Pick<ToolItem, 'argsTemplate' | 'argsSpec'> | { argsTemplate?: string; argsSpec?: ArgsSpecV1 | null },
-  values: Record<string, string>,
+  source:
+    | Pick<ToolItem, 'argsTemplate' | 'argsSpec'>
+    | { argsTemplate?: string; argsSpec?: ArgsSpecV1 | null },
+  values: Record<string, string>
 ): string[] {
-  const normalizedSpec = normalizeArgsSpec(source.argsSpec)
+  const normalizedSpec = normalizeArgsSpec(source.argsSpec);
   if (normalizedSpec?.argv.length) {
-    return buildArgumentsFromSpec(normalizedSpec, values)
+    return buildArgumentsFromSpec(normalizedSpec, values);
   }
 
-  return buildArgumentsFromTemplate(source.argsTemplate?.trim() ?? '', values)
+  return buildArgumentsFromTemplate(source.argsTemplate?.trim() ?? '', values);
 }
 
 export function getCompatibleArgsSpec(
   currentArgsSpec: ArgsSpecV1 | null | undefined,
-  argsTemplate: string,
+  argsTemplate: string
 ): ArgsSpecV1 | undefined {
-  const trimmedTemplate = argsTemplate.trim()
-  const normalized = normalizeArgsSpec(currentArgsSpec)
+  const trimmedTemplate = argsTemplate.trim();
+  const normalized = normalizeArgsSpec(currentArgsSpec);
 
   if (!trimmedTemplate) {
-    return normalized
+    return normalized;
   }
 
   if (normalized && buildLegacyArgsTemplate(normalized) === trimmedTemplate) {
-    return normalized
+    return normalized;
   }
 
-  return inferArgsSpecFromTemplate(trimmedTemplate)
+  return inferArgsSpecFromTemplate(trimmedTemplate);
 }

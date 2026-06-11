@@ -20,6 +20,7 @@ export const enUSMessages = {
   'app.menu.python': 'Python Packages',
   'app.menu.tools': 'Tools',
   'app.menu.addTool': 'Add Tool',
+  'app.menu.aiSettings': 'AI Settings',
   'app.sessions': '{count} sessions',
   'app.session.one': '{count} session',
   'app.session.other': '{count} sessions',
@@ -49,10 +50,12 @@ export const enUSMessages = {
   'terminal.status.stopped': 'stopped',
   'terminal.status.failed': 'failed',
   'terminal.shellFallback': 'shell',
-  'terminal.currentUnavailable': 'Current terminal is unavailable. Please select or create a terminal.',
+  'terminal.currentUnavailable':
+    'Current terminal is unavailable. Please select or create a terminal.',
 
   'python.managerTitle': 'Python Package Manager',
-  'python.managerDesc': 'Inspect, search, install, and uninstall packages for the selected interpreter.',
+  'python.managerDesc':
+    'Inspect, search, install, and uninstall packages for the selected interpreter.',
   'python.refresh': 'Refresh',
   'python.currentInterpreter': 'Current Python interpreter',
   'python.browse': 'Browse...',
@@ -109,13 +112,17 @@ export const enUSMessages = {
   'tools.python': 'Python',
   'tools.cwd': 'Working Directory',
   'tools.argsTemplate': 'Args Template',
-  'tools.argsModeHint': 'Use basic mode for raw templates, or structured mode for reusable field definitions.',
+  'tools.argsModeHint':
+    'Use basic mode for raw templates, or structured mode for reusable field definitions.',
   'tools.argsModeLegacy': 'Basic Mode',
   'tools.argsModeStructured': 'Structured Mode',
-  'tools.argsStructuredHint': 'Structured mode keeps field metadata and regenerates the compatible args template automatically.',
+  'tools.argsStructuredHint':
+    'Structured mode keeps field metadata and regenerates the compatible args template automatically.',
   'tools.argsStructuredIncompatible': 'Advanced template detected',
-  'tools.argsStructuredIncompatibleHint': 'The current arguments were normalized into editable fields. Review the generated tokens before saving.',
-  'tools.argsStructuredEmpty': 'No structured arguments yet. Add a field to generate a parameter template.',
+  'tools.argsStructuredIncompatibleHint':
+    'The current arguments were normalized into editable fields. Review the generated tokens before saving.',
+  'tools.argsStructuredEmpty':
+    'No structured arguments yet. Add a field to generate a parameter template.',
   'tools.argsStructuredUnnamed': 'Unnamed Argument',
   'tools.argsStructuredAddField': 'Add Field',
   'tools.argsStructuredRemove': 'Remove',
@@ -129,32 +136,39 @@ export const enUSMessages = {
   'tools.argsStructuredKind.select': 'Select',
   'tools.argsStructuredKind.secret': 'Secret',
   'tools.argsStructuredToken': 'CLI Token',
-  'tools.argsStructuredTokenHint': 'Examples: --input, --mode=, or leave empty for positional arguments.',
+  'tools.argsStructuredTokenHint':
+    'Examples: --input, --mode=, or leave empty for positional arguments.',
   'tools.argsStructuredDefault': 'Default Value',
   'tools.argsStructuredPlaceholder': 'Placeholder',
   'tools.argsStructuredRequired': 'Requirement',
   'tools.argsStructuredOptional': 'Optional',
   'tools.argsStructuredRequiredValue': 'Required',
   'tools.argsStructuredOptions': 'Select Options',
-  'tools.argsStructuredOptionsHint': 'One option per line. Use label=value to define a custom label.',
+  'tools.argsStructuredOptionsHint':
+    'One option per line. Use label=value to define a custom label.',
   'tools.argsStructuredDescription': 'Description',
   'tools.argsStructuredPreview': 'Generated Template Preview',
-  'tools.argsStructuredPreviewHint': 'This preview is regenerated from the structured fields and stays compatible with legacy tools.',
+  'tools.argsStructuredPreviewHint':
+    'This preview is regenerated from the structured fields and stays compatible with legacy tools.',
   'tools.tags': 'Tags (comma separated)',
   'tools.description': 'Description',
   'tools.nameInlineHint': 'A short display name for the tool catalog card and run dialog.',
   'tools.cwdInlineHint': 'Optional. Leave empty to run from the current app working directory.',
-  'tools.pythonOverrideHint': 'Optional override. Leave empty to keep the tool default or system Python.',
+  'tools.pythonOverrideHint':
+    'Optional override. Leave empty to keep the tool default or system Python.',
   'tools.cwdShort': 'CWD',
   'tools.descriptionShort': 'Description',
   'tools.noSelection': 'Select at least one tool',
   'tools.showAll': 'Show All',
-  'tools.invalidHint': 'Open the editor and correct the tool path or Python interpreter before running.',
+  'tools.invalidHint':
+    'Open the editor and correct the tool path or Python interpreter before running.',
   'tools.emptyTitle': 'No tools yet',
   'tools.emptyHint': 'Create your first tool or refresh the catalog to load the latest tools.json.',
-  'tools.emptyReadyHint': 'No runnable tools are available right now. Refresh the list or fix tool paths first.',
+  'tools.emptyReadyHint':
+    'No runnable tools are available right now. Refresh the list or fix tool paths first.',
   'tools.emptyInvalidHint': 'No invalid tools were found. Your current catalog looks clean.',
-  'tools.emptySearchHint': 'Try a different keyword, or clear the current search and browse the full catalog.',
+  'tools.emptySearchHint':
+    'Try a different keyword, or clear the current search and browse the full catalog.',
   'tools.editDialog': 'Edit Tool',
   'tools.validationId': 'Tool ID is required',
   'tools.validationIdFormat': 'Tool ID format is invalid',
@@ -180,9 +194,11 @@ export const enUSMessages = {
   'runner.description': 'Description',
   'runner.pythonInterpreter': 'Python Interpreter',
   'runner.pythonFallback': 'Fallback order: custom override -> tools.json python -> system python',
-  'runner.pythonFallbackWithAppDefault': 'Priority: manual override -> tool default -> app default -> system Python',
+  'runner.pythonFallbackWithAppDefault':
+    'Priority: manual override -> tool default -> app default -> system Python',
   'runner.nodeFallback': 'Fallback order: custom override -> tool default -> system Node.js',
-  'runner.nodeFallbackWithAppDefault': 'Priority: manual override -> tool default -> app default -> system Node.js',
+  'runner.nodeFallbackWithAppDefault':
+    'Priority: manual override -> tool default -> app default -> system Node.js',
   'runner.useToolDefault': 'Use Tool Default',
   'runner.useAppDefault': 'Use App Default',
   'runner.useSystemPython': 'Use System Python',
@@ -199,7 +215,8 @@ export const enUSMessages = {
   'runner.nodeSourceSystem': 'System Node.js',
   'runner.pythonExample': 'Example: C:\\project\\.venv\\Scripts\\python.exe',
   'runner.nodeExample': 'Example: C:\\Program Files\\nodejs\\node.exe',
-  'runner.appDefaultUnavailable': 'App default Python is not configured. Set it in Settings to use this shortcut.',
+  'runner.appDefaultUnavailable':
+    'App default Python is not configured. Set it in Settings to use this shortcut.',
   'runner.argument': 'Argument {field}',
   'runner.enterArgument': 'Enter {field}',
   'runner.summaryReady': 'Ready to run in terminal.',
@@ -208,7 +225,8 @@ export const enUSMessages = {
   'runner.summaryArgs': '{filled}/{total} dynamic arguments filled',
   'runner.commandPreview': 'Command Preview',
   'runner.linkPreview': 'Link Preview',
-  'runner.commandPreviewHint': 'This preview uses the current tool path, template, and filled arguments.',
+  'runner.commandPreviewHint':
+    'This preview uses the current tool path, template, and filled arguments.',
   'runner.openLinkHint': 'This tool opens in the system default browser.',
   'runner.runDisabledHint': 'Running is disabled until the tool configuration becomes valid.',
   'runner.noDynamicArgs': 'This tool has no dynamic arguments. You can run it directly.',
@@ -216,8 +234,31 @@ export const enUSMessages = {
   'runner.runInTerminal': 'Run In Terminal',
   'runner.openLink': 'Open Link',
 
+  'app.status.aiSettings': 'AI Engine Status and Configuration',
+  'aiSettings.title': 'AI Engine Settings',
+  'aiSettings.description':
+    'Configure the global API Key, Base URL, and Model Name used to power the floating AI Assistant in the bottom right corner.',
+  'aiSettings.apiBase': 'API Base URL',
+  'aiSettings.apiBasePlaceholder':
+    'e.g., https://api.openai.com/v1 or other third-party compatible gateways',
+  'aiSettings.apiKey': 'API Key',
+  'aiSettings.apiKeyPlaceholder': 'Authentication key starting with sk-',
+  'aiSettings.model': 'Model Name',
+  'aiSettings.modelPlaceholder': 'e.g., gpt-3.5-turbo or deepseek-chat',
+
+  'aiChat.welcome':
+    'Hello! I am your AI assistant, powered by the native QuikChat headless core engine, ready to help you at any time.',
+  'aiChat.configError':
+    'Please configure the Base URL, API Key, and Model Name in the [AI Engine Settings] on the left side first.',
+  'aiChat.requestFailed': 'Request failed',
+  'aiChat.errorFormat': '\n\n[Error: {error}]',
+  'aiChat.title': 'AI Assistant',
+  'aiChat.subtitle': 'Powered by LLM',
+  'aiChat.placeholder': 'Type a message...',
+
   'settings.title': 'Settings',
-  'settings.description': 'Configure the theme and the global default Python interpreter used by tools and the package manager.',
+  'settings.description':
+    'Configure the theme and the global default Python interpreter used by tools and the package manager.',
   'settings.themeTitle': 'Theme',
   'settings.themeDesc': 'Switch the overall workbench appearance.',
   'settings.themeDark': 'Dark',
@@ -229,7 +270,8 @@ export const enUSMessages = {
   'settings.nodeDesc': 'Falls back to tool config or system Node.js when empty.',
   'settings.nodePlaceholder': 'Falls back to tool config or system Node.js when empty',
   'settings.diagnosticsTitle': 'Diagnostics',
-  'settings.diagnosticsDesc': 'Export a support bundle with runtime logs, startup failures, and core host metadata.',
+  'settings.diagnosticsDesc':
+    'Export a support bundle with runtime logs, startup failures, and core host metadata.',
   'settings.diagnosticsPlaceholder': 'No diagnostic bundle has been exported yet',
   'settings.diagnosticsExport': 'Export Bundle',
   'settings.diagnosticsExporting': 'Exporting...',
@@ -254,11 +296,14 @@ export const enUSMessages = {
   'addTool.clear': 'Clear',
   'addTool.summaryTitle': 'Draft Status',
   'addTool.summaryReady': 'Required fields are present. You can save after one more review.',
-  'addTool.summaryEmpty': 'Choose a path first. The form can auto-fill ID, name, and working directory from it.',
+  'addTool.summaryEmpty':
+    'Choose a path first. The form can auto-fill ID, name, and working directory from it.',
   'addTool.nameInlineHint': 'A short display name for the tool catalog card and run dialog.',
   'addTool.cwdInlineHint': 'Optional. Leave empty to run from the current app working directory.',
-  'addTool.pythonOverrideHint': 'Optional override. Leave empty to use the default or system Python.',
-  'addTool.runtimeOverrideHint': 'Optional override. Leave empty to fall back to tool default, app default, or system runtime.',
+  'addTool.pythonOverrideHint':
+    'Optional override. Leave empty to use the default or system Python.',
+  'addTool.runtimeOverrideHint':
+    'Optional override. Leave empty to fall back to tool default, app default, or system runtime.',
   'addTool.pythonHelp': 'Optional. Leave empty to use system python.',
   'addTool.nodeRuntimeHelp': 'Optional. Leave empty to use system Node.js.',
   'addTool.exeHint': 'Example: C:/Windows/System32/cmd.exe',
@@ -287,4 +332,4 @@ export const enUSMessages = {
   'log.copied': 'Logs copied to clipboard',
   'log.copyFailed': 'Copy failed, check clipboard permissions',
   'log.empty': 'No logs available',
-} as const satisfies Record<string, string>
+} as const satisfies Record<string, string>;

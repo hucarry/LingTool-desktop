@@ -3,7 +3,7 @@ using ToolHub.App.Models;
 
 namespace ToolHub.App;
 
-internal sealed class AiMessageHandlers(AiSettingsService aiSettingsService) : IMessageRouteRegistrar
+internal sealed class AiMessageHandlers(IAiSettingsService aiSettingsService) : IMessageRouteRegistrar
 {
     public void Register(IDictionary<string, MessageHandler> handlers)
     {

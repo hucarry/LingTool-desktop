@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import UiBadge from './ui/UiBadge.vue'
-import UiButton from './ui/UiButton.vue'
-import { useNotifyCenter } from '../composables/useNotify'
+import UiBadge from './ui/UiBadge.vue';
+import UiButton from './ui/UiButton.vue';
+import { useNotifyCenter } from '../composables/useNotify';
 
-const { notifications, removeNotification } = useNotifyCenter()
+const { notifications, removeNotification } = useNotifyCenter();
 
 function toneClass(type: 'success' | 'warning' | 'error' | 'info'): string {
   return {
@@ -11,7 +11,7 @@ function toneClass(type: 'success' | 'warning' | 'error' | 'info'): string {
     warning: 'border-l-warning',
     error: 'border-l-danger',
     info: 'border-l-accent',
-  }[type]
+  }[type];
 }
 </script>
 
@@ -25,9 +25,14 @@ function toneClass(type: 'success' | 'warning' | 'error' | 'info'): string {
       <article
         v-for="item in notifications"
         :key="item.id"
-        :class="['pointer-events-auto grid grid-cols-[auto_1fr_auto] items-start gap-3 rounded-panel border border-border border-l-[3px] bg-elevated p-3 shadow-flyout', toneClass(item.type)]"
+        :class="[
+          'pointer-events-auto grid grid-cols-[auto_1fr_auto] items-start gap-3 rounded-panel border border-border border-l-[3px] bg-elevated p-3 shadow-flyout',
+          toneClass(item.type),
+        ]"
       >
-        <UiBadge class="h-[22px] w-[22px] justify-center rounded-full bg-editor px-0 text-foreground">
+        <UiBadge
+          class="h-[22px] w-[22px] justify-center rounded-full bg-editor px-0 text-foreground"
+        >
           {{ item.type.slice(0, 1).toUpperCase() }}
         </UiBadge>
         <div class="min-w-0">
@@ -43,7 +48,9 @@ function toneClass(type: 'success' | 'warning' | 'error' | 'info'): string {
 <style scoped>
 .notify-enter-active,
 .notify-leave-active {
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
 }
 
 .notify-enter-from,

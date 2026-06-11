@@ -1,9 +1,12 @@
 <script setup lang="ts">
-const props = withDefaults(defineProps<{
-  tone?: 'default' | 'accent' | 'success' | 'warning' | 'danger'
-}>(), {
-  tone: 'default',
-})
+const props = withDefaults(
+  defineProps<{
+    tone?: 'default' | 'accent' | 'success' | 'warning' | 'danger';
+  }>(),
+  {
+    tone: 'default',
+  }
+);
 
 const toneClasses = {
   default: 'text-muted',
@@ -11,7 +14,7 @@ const toneClasses = {
   success: 'border-success/30 bg-success-soft text-success',
   warning: 'border-warning/30 bg-warning-soft text-warning',
   danger: 'border-danger/30 bg-danger-soft text-danger',
-}
+};
 </script>
 
 <template>

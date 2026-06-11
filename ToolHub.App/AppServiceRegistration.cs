@@ -24,7 +24,11 @@ internal static class AppServiceRegistration
         services.AddSingleton(jsonOptions);
         services.AddSingleton(sendMessage);
         services.AddSingleton<IToolRegistry>(_ => new ToolRegistry(toolsFilePath, jsonOptions));
-        services.AddSingleton(provider =>
+        services.AddHttpClient("AiClient", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(45);
+        });
+        services.AddSingleton<IDiagnosticBundleService>(provider =>
             new DiagnosticBundleService(
                 appRoot,
                 toolsFilePath,
@@ -34,7 +38,7 @@ internal static class AppServiceRegistration
         services.AddSingleton<IPythonPackageService>(provider =>
             new PythonPackageManager(appRoot, provider.GetRequiredService<ILogger<PythonPackageManager>>())
         );
-        services.AddSingleton<AiSettingsService>();
+        services.AddSingleton<IAiSettingsService, AiSettingsService>();
         services.AddSingleton<IFileDialogService>(_ => new AppDialogPicker(appRoot));
         services.AddSingleton<IProcessManager>(provider =>
             new ProcessManager(

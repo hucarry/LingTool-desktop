@@ -104,7 +104,8 @@ export const zhCNMessages = {
   'tools.argsModeStructured': '结构化模式',
   'tools.argsStructuredHint': '结构化模式会保留字段元数据，并自动生成兼容旧工具的参数模板。',
   'tools.argsStructuredIncompatible': '检测到高级参数模板',
-  'tools.argsStructuredIncompatibleHint': '当前参数已转换为可编辑字段，请在保存前复核生成的命令标记。',
+  'tools.argsStructuredIncompatibleHint':
+    '当前参数已转换为可编辑字段，请在保存前复核生成的命令标记。',
   'tools.argsStructuredEmpty': '当前还没有结构化参数，新增字段后会自动生成参数模板。',
   'tools.argsStructuredUnnamed': '未命名参数',
   'tools.argsStructuredAddField': '新增字段',
@@ -207,8 +208,17 @@ export const zhCNMessages = {
   'aiSettings.model': '模型名称 (Model)',
   'aiSettings.modelPlaceholder': '例如: gpt-3.5-turbo 或 deepseek-chat',
 
+  'aiChat.welcome': '您好！我是您的 AI 小助手，我已通过原生 QuikChat 无头核心引擎驱动，随时待命。',
+  'aiChat.configError': '请先在系统左侧【AI 引擎设置】中配置 Base URL、API 密钥与模型名称。',
+  'aiChat.requestFailed': '请求失败',
+  'aiChat.errorFormat': '\n\n[报错: {error}]',
+  'aiChat.title': 'AI 引擎助手',
+  'aiChat.subtitle': '基于大模型服务',
+  'aiChat.placeholder': '请输入任何你想问的问题...',
+
   'settings.title': '设置',
-  'settings.description': '配置主题和全局默认 Python 解释器。默认解释器会作为工具运行和 Python 包管理的默认值。',
+  'settings.description':
+    '配置主题和全局默认 Python 解释器。默认解释器会作为工具运行和 Python 包管理的默认值。',
   'settings.themeTitle': '主题',
   'settings.themeDesc': '切换工作台整体外观。',
   'settings.themeDark': '深色',
@@ -293,9 +303,10 @@ export const zhCNMessages = {
   'tools.pathPresetDesktop': '本地桌面',
   'tools.pathPresetAppRoot': '软件根目录',
   'settings.diagnosticsTitle': '诊断包',
-  'settings.diagnosticsDesc': '导出包含运行日志、启动失败信息和宿主环境元数据的诊断包，便于排查现场问题。',
+  'settings.diagnosticsDesc':
+    '导出包含运行日志、启动失败信息和宿主环境元数据的诊断包，便于排查现场问题。',
   'settings.diagnosticsPlaceholder': '尚未导出诊断包',
   'settings.diagnosticsExport': '导出诊断包',
   'settings.diagnosticsExporting': '正在导出...',
   'settings.diagnosticsExported': '诊断包已导出',
-} as const satisfies Record<string, string>
+} as const satisfies Record<string, string>;

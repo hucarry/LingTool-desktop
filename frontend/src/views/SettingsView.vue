@@ -1,22 +1,26 @@
 <script setup lang="ts">
-import { storeToRefs } from 'pinia'
-import { computed } from 'vue'
+import { storeToRefs } from 'pinia';
+import { computed } from 'vue';
 
-import UiButton from '../components/ui/UiButton.vue'
-import UiInput from '../components/ui/UiInput.vue'
-import UiPanel from '../components/ui/UiPanel.vue'
-import { useI18n } from '../composables/useI18n'
-import { useSettingsStore } from '../stores/settings'
+import UiButton from '../components/ui/UiButton.vue';
+import UiInput from '../components/ui/UiInput.vue';
+import UiPanel from '../components/ui/UiPanel.vue';
+import { useI18n } from '../composables/useI18n';
+import { useSettingsStore } from '../stores/settings';
 
-const { t } = useI18n()
-const settingsStore = useSettingsStore()
-const { theme, defaultPythonPath, defaultNodePath, diagnosticsExporting, lastDiagnosticBundlePath } = storeToRefs(settingsStore)
+const { t } = useI18n();
+const settingsStore = useSettingsStore();
+const {
+  theme,
+  defaultPythonPath,
+  defaultNodePath,
+  diagnosticsExporting,
+  lastDiagnosticBundlePath,
+} = storeToRefs(settingsStore);
 
 const diagnosticsButtonLabel = computed(() =>
-  diagnosticsExporting.value
-    ? t('settings.diagnosticsExporting')
-    : t('settings.diagnosticsExport'),
-)
+  diagnosticsExporting.value ? t('settings.diagnosticsExporting') : t('settings.diagnosticsExport')
+);
 </script>
 
 <template>
@@ -34,10 +38,18 @@ const diagnosticsButtonLabel = computed(() =>
         </div>
 
         <div class="inline-flex w-fit gap-2 rounded-field border border-border bg-editor p-1">
-          <UiButton :variant="theme === 'dark' ? 'primary' : 'ghost'" size="sm" @click="settingsStore.setTheme('dark')">
+          <UiButton
+            :variant="theme === 'dark' ? 'primary' : 'ghost'"
+            size="sm"
+            @click="settingsStore.setTheme('dark')"
+          >
             {{ t('settings.themeDark') }}
           </UiButton>
-          <UiButton :variant="theme === 'light' ? 'primary' : 'ghost'" size="sm" @click="settingsStore.setTheme('light')">
+          <UiButton
+            :variant="theme === 'light' ? 'primary' : 'ghost'"
+            size="sm"
+            @click="settingsStore.setTheme('light')"
+          >
             {{ t('settings.themeLight') }}
           </UiButton>
         </div>
@@ -50,9 +62,15 @@ const diagnosticsButtonLabel = computed(() =>
         </div>
 
         <div class="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto_auto]">
-          <UiInput :model-value="defaultPythonPath" readonly :placeholder="t('settings.placeholder')" />
+          <UiInput
+            :model-value="defaultPythonPath"
+            readonly
+            :placeholder="t('settings.placeholder')"
+          />
           <UiButton @click="settingsStore.pickDefaultPython">{{ t('python.browse') }}</UiButton>
-          <UiButton @click="settingsStore.clearDefaultPythonPath">{{ t('settings.clear') }}</UiButton>
+          <UiButton @click="settingsStore.clearDefaultPythonPath">{{
+            t('settings.clear')
+          }}</UiButton>
         </div>
       </UiPanel>
 
@@ -63,7 +81,11 @@ const diagnosticsButtonLabel = computed(() =>
         </div>
 
         <div class="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto_auto]">
-          <UiInput :model-value="defaultNodePath" readonly :placeholder="t('settings.nodePlaceholder')" />
+          <UiInput
+            :model-value="defaultNodePath"
+            readonly
+            :placeholder="t('settings.nodePlaceholder')"
+          />
           <UiButton @click="settingsStore.pickDefaultNode">{{ t('python.browse') }}</UiButton>
           <UiButton @click="settingsStore.clearDefaultNodePath">{{ t('settings.clear') }}</UiButton>
         </div>
@@ -71,7 +93,9 @@ const diagnosticsButtonLabel = computed(() =>
 
       <UiPanel class="flex flex-col gap-3">
         <div class="space-y-1">
-          <h3 class="text-sm font-semibold text-foreground">{{ t('settings.diagnosticsTitle') }}</h3>
+          <h3 class="text-sm font-semibold text-foreground">
+            {{ t('settings.diagnosticsTitle') }}
+          </h3>
           <p class="text-xs leading-5 text-muted">{{ t('settings.diagnosticsDesc') }}</p>
         </div>
 

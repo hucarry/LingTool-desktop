@@ -1,33 +1,33 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue'
-import { storeToRefs } from 'pinia'
+import { onBeforeUnmount, onMounted } from 'vue';
+import { storeToRefs } from 'pinia';
 
-import NotificationViewport from './components/NotificationViewport.vue'
-import AiChatWidget from './components/AiChatWidget.vue'
-import WorkbenchLayout from './components/layout/WorkbenchLayout.vue'
-import { defineAsyncComponent } from 'vue'
+import NotificationViewport from './components/NotificationViewport.vue';
+import AiChatWidget from './components/AiChatWidget.vue';
+import WorkbenchLayout from './components/layout/WorkbenchLayout.vue';
+import { defineAsyncComponent } from 'vue';
 
-const ToolRunner = defineAsyncComponent(() => import('./components/ToolRunner.vue'))
-import { useBridgeBootstrap } from './composables/useBridgeBootstrap'
-import { useSettingsStore } from './stores/settings'
-import { useToolsStore } from './stores/tools'
-import { useAiSettingsStore } from './stores/aiSettings'
+const ToolRunner = defineAsyncComponent(() => import('./components/ToolRunner.vue'));
+import { useBridgeBootstrap } from './composables/useBridgeBootstrap';
+import { useSettingsStore } from './stores/settings';
+import { useToolsStore } from './stores/tools';
+import { useAiSettingsStore } from './stores/aiSettings';
 
-const bootstrap = useBridgeBootstrap()
-const toolsStore = useToolsStore()
-const settingsStore = useSettingsStore()
-const aiSettingsStore = useAiSettingsStore()
-const { runnerVisible, runtimeOverride, activeTool } = storeToRefs(toolsStore)
-const { defaultPythonPath, defaultNodePath } = storeToRefs(settingsStore)
-const { isCloudModelEnabled } = storeToRefs(aiSettingsStore)
+const bootstrap = useBridgeBootstrap();
+const toolsStore = useToolsStore();
+const settingsStore = useSettingsStore();
+const aiSettingsStore = useAiSettingsStore();
+const { runnerVisible, runtimeOverride, activeTool } = storeToRefs(toolsStore);
+const { defaultPythonPath, defaultNodePath } = storeToRefs(settingsStore);
+const { isCloudModelEnabled } = storeToRefs(aiSettingsStore);
 
 onMounted(() => {
-  bootstrap.init()
-})
+  bootstrap.init();
+});
 
 onBeforeUnmount(() => {
-  bootstrap.dispose()
-})
+  bootstrap.dispose();
+});
 </script>
 
 <template>

@@ -1,87 +1,87 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue';
 
-import UiButton from '../ui/UiButton.vue'
-import UiField from '../ui/UiField.vue'
-import UiInput from '../ui/UiInput.vue'
-import UiSelect from '../ui/UiSelect.vue'
-import UiTextarea from '../ui/UiTextarea.vue'
-import { useI18n } from '../../composables/useI18n'
-import type { ArgEditorMode, ArgFieldKind, ArgsSpecV1 } from '../../types'
+import UiButton from '../ui/UiButton.vue';
+import UiField from '../ui/UiField.vue';
+import UiInput from '../ui/UiInput.vue';
+import UiSelect from '../ui/UiSelect.vue';
+import UiTextarea from '../ui/UiTextarea.vue';
+import { useI18n } from '../../composables/useI18n';
+import type { ArgEditorMode, ArgFieldKind, ArgsSpecV1 } from '../../types';
 import {
   buildArgsSpecFromStructuredFields,
   buildLegacyArgsTemplate,
   extractStructuredArgFields,
   type StructuredArgFieldDraft,
-} from '../../utils/argsSpec'
+} from '../../utils/argsSpec';
 
 interface StructuredArgFieldRow extends StructuredArgFieldDraft {
-  key: string
+  key: string;
 }
 
 const props = defineProps<{
-  label: string
-  hint?: string
-  placeholder?: string
-}>()
+  label: string;
+  hint?: string;
+  placeholder?: string;
+}>();
 
 const mode = defineModel<ArgEditorMode>('mode', {
   default: 'legacy',
-})
+});
 const argsTemplate = defineModel<string>('argsTemplate', {
   default: '',
-})
+});
 const argsSpec = defineModel<ArgsSpecV1 | null>('argsSpec', {
   default: null,
-})
+});
 
-const { t } = useI18n()
+const { t } = useI18n();
 
-const rows = ref<StructuredArgFieldRow[]>([])
-const structuredCompatible = ref(true)
-const syncing = ref(false)
-const rowSequence = ref(0)
+const rows = ref<StructuredArgFieldRow[]>([]);
+const structuredCompatible = ref(true);
+const syncing = ref(false);
+const rowSequence = ref(0);
 
-const kindOptions: ArgFieldKind[] = ['text', 'path', 'number', 'flag', 'select', 'secret']
+const kindOptions: ArgFieldKind[] = ['text', 'path', 'number', 'flag', 'select', 'secret'];
 
 const structuredPreview = computed(() => {
-  return buildLegacyArgsTemplate(buildArgsSpecFromStructuredFields(stripRowKeys(rows.value)), '')
-})
+  return buildLegacyArgsTemplate(buildArgsSpecFromStructuredFields(stripRowKeys(rows.value)), '');
+});
 
 const activeHint = computed(() => {
   if (mode.value === 'structured') {
-    return t('tools.argsStructuredHint')
+    return t('tools.argsStructuredHint');
   }
 
-  return props.hint
-})
+  return props.hint;
+});
 
 watch(
   [mode, argsTemplate, argsSpec],
   () => {
     if (syncing.value || mode.value !== 'structured') {
-      return
+      return;
     }
 
-    syncRowsFromSource()
+    syncRowsFromSource();
   },
-  { immediate: true },
-)
+  { immediate: true }
+);
 
 watch(
   rows,
   () => {
     if (syncing.value || mode.value !== 'structured') {
-      return
+      return;
     }
 
-    syncStructuredModels()
+    syncStructuredModels();
   },
-  { deep: true },
-)
+  { deep: true }
+);
 
 function createRow(draft?: Partial<StructuredArgFieldDraft>): StructuredArgFieldRow {
-  rowSequence.value += 1
+  rowSequence.value += 1;
   return {
     key: `arg-row-${rowSequence.value}`,
     name: draft?.name?.trim() ?? '',
@@ -93,117 +93,117 @@ function createRow(draft?: Partial<StructuredArgFieldDraft>): StructuredArgField
     defaultValue: draft?.defaultValue?.trim() ?? '',
     placeholder: draft?.placeholder?.trim() ?? '',
     optionsText: draft?.optionsText?.trim() ?? '',
-  }
+  };
 }
 
 function stripRowKeys(inputRows: StructuredArgFieldRow[]): StructuredArgFieldDraft[] {
-  return inputRows.map(({ key: _key, ...draft }) => draft)
+  return inputRows.map(({ key: _key, ...draft }) => draft);
 }
 
 function syncRowsFromSource(): void {
   const extraction = extractStructuredArgFields({
     argsTemplate: argsTemplate.value,
     argsSpec: argsSpec.value,
-  })
+  });
 
-  const nextRows = extraction.fields.map((field) => createRow(field))
+  const nextRows = extraction.fields.map((field) => createRow(field));
   if (
-    structuredCompatible.value === extraction.compatible
-    && JSON.stringify(stripRowKeys(rows.value)) === JSON.stringify(stripRowKeys(nextRows))
+    structuredCompatible.value === extraction.compatible &&
+    JSON.stringify(stripRowKeys(rows.value)) === JSON.stringify(stripRowKeys(nextRows))
   ) {
-    return
+    return;
   }
 
-  structuredCompatible.value = extraction.compatible
-  syncing.value = true
-  rows.value = nextRows
-  syncing.value = false
+  structuredCompatible.value = extraction.compatible;
+  syncing.value = true;
+  rows.value = nextRows;
+  syncing.value = false;
 }
 
 function syncStructuredModels(): void {
-  const nextSpec = buildArgsSpecFromStructuredFields(stripRowKeys(rows.value))
-  const nextTemplate = buildLegacyArgsTemplate(nextSpec, '')
+  const nextSpec = buildArgsSpecFromStructuredFields(stripRowKeys(rows.value));
+  const nextTemplate = buildLegacyArgsTemplate(nextSpec, '');
 
   if (
-    JSON.stringify(argsSpec.value) === JSON.stringify(nextSpec ?? null)
-    && argsTemplate.value === nextTemplate
+    JSON.stringify(argsSpec.value) === JSON.stringify(nextSpec ?? null) &&
+    argsTemplate.value === nextTemplate
   ) {
-    return
+    return;
   }
 
-  syncing.value = true
-  argsSpec.value = nextSpec ?? null
-  argsTemplate.value = nextTemplate
-  syncing.value = false
+  syncing.value = true;
+  argsSpec.value = nextSpec ?? null;
+  argsTemplate.value = nextTemplate;
+  syncing.value = false;
 }
 
 function generateNextFieldName(): string {
-  const usedNames = new Set(rows.value.map((row) => row.name.trim()).filter(Boolean))
-  let index = rows.value.length + 1
+  const usedNames = new Set(rows.value.map((row) => row.name.trim()).filter(Boolean));
+  let index = rows.value.length + 1;
 
   while (usedNames.has(`arg${index}`)) {
-    index += 1
+    index += 1;
   }
 
-  return `arg${index}`
+  return `arg${index}`;
 }
 
 function normalizeRowKind(row: StructuredArgFieldRow): void {
   if (row.kind === 'flag') {
-    row.required = false
-    row.optionsText = ''
+    row.required = false;
+    row.optionsText = '';
     if (!row.defaultValue) {
-      row.defaultValue = 'false'
+      row.defaultValue = 'false';
     }
     if (!row.token.trim() && row.name.trim()) {
-      row.token = `--${row.name.trim().replace(/_/g, '-')}`
+      row.token = `--${row.name.trim().replace(/_/g, '-')}`;
     }
-    return
+    return;
   }
 
   if (row.kind !== 'select') {
-    row.optionsText = ''
+    row.optionsText = '';
   }
 
   if (row.defaultValue === 'false' && row.kind !== 'select') {
-    row.defaultValue = ''
+    row.defaultValue = '';
   }
 }
 
 function addField(): void {
-  const name = generateNextFieldName()
+  const name = generateNextFieldName();
   rows.value.push(
     createRow({
       name,
       label: name,
       token: `--${name}`,
-    }),
-  )
+    })
+  );
 }
 
 function removeField(key: string): void {
-  rows.value = rows.value.filter((row) => row.key !== key)
+  rows.value = rows.value.filter((row) => row.key !== key);
 }
 
 function switchMode(nextMode: ArgEditorMode): void {
   if (nextMode === mode.value) {
-    return
+    return;
   }
 
   if (nextMode === 'structured') {
-    mode.value = 'structured'
-    syncRowsFromSource()
-    syncStructuredModels()
-    return
+    mode.value = 'structured';
+    syncRowsFromSource();
+    syncStructuredModels();
+    return;
   }
 
-  syncing.value = true
+  syncing.value = true;
   argsTemplate.value = buildLegacyArgsTemplate(
     buildArgsSpecFromStructuredFields(stripRowKeys(rows.value)),
-    argsTemplate.value,
-  )
-  mode.value = 'legacy'
-  syncing.value = false
+    argsTemplate.value
+  );
+  mode.value = 'legacy';
+  syncing.value = false;
 }
 </script>
 
@@ -242,11 +242,18 @@ function switchMode(nextMode: ArgEditorMode): void {
           <span>{{ t('tools.argsStructuredIncompatibleHint') }}</span>
         </div>
 
-        <div v-if="rows.length === 0" class="rounded-field border border-dashed border-border/80 bg-soft px-3 py-4 text-sm text-muted">
+        <div
+          v-if="rows.length === 0"
+          class="rounded-field border border-dashed border-border/80 bg-soft px-3 py-4 text-sm text-muted"
+        >
           {{ t('tools.argsStructuredEmpty') }}
         </div>
 
-        <div v-for="row in rows" :key="row.key" class="space-y-3 rounded-field border border-border/70 bg-soft p-3">
+        <div
+          v-for="row in rows"
+          :key="row.key"
+          class="space-y-3 rounded-field border border-border/70 bg-soft p-3"
+        >
           <div class="flex items-center justify-between gap-2">
             <strong class="text-sm font-semibold text-foreground">
               {{ row.label || row.name || t('tools.argsStructuredUnnamed') }}
@@ -273,7 +280,10 @@ function switchMode(nextMode: ArgEditorMode): void {
               </UiSelect>
             </UiField>
 
-            <UiField :label="t('tools.argsStructuredToken')" :hint="t('tools.argsStructuredTokenHint')">
+            <UiField
+              :label="t('tools.argsStructuredToken')"
+              :hint="t('tools.argsStructuredTokenHint')"
+            >
               <UiInput v-model="row.token" />
             </UiField>
 
@@ -303,7 +313,11 @@ function switchMode(nextMode: ArgEditorMode): void {
             </UiField>
           </div>
 
-          <UiField v-if="row.kind === 'select'" :label="t('tools.argsStructuredOptions')" :hint="t('tools.argsStructuredOptionsHint')">
+          <UiField
+            v-if="row.kind === 'select'"
+            :label="t('tools.argsStructuredOptions')"
+            :hint="t('tools.argsStructuredOptionsHint')"
+          >
             <UiTextarea v-model="row.optionsText" rows="3" />
           </UiField>
 
@@ -318,7 +332,10 @@ function switchMode(nextMode: ArgEditorMode): void {
           </UiButton>
         </div>
 
-        <UiField :label="t('tools.argsStructuredPreview')" :hint="t('tools.argsStructuredPreviewHint')">
+        <UiField
+          :label="t('tools.argsStructuredPreview')"
+          :hint="t('tools.argsStructuredPreviewHint')"
+        >
           <UiInput :model-value="structuredPreview" readonly />
         </UiField>
       </div>

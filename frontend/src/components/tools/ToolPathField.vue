@@ -1,32 +1,32 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed } from 'vue';
 
-import UiButton from '../ui/UiButton.vue'
-import UiField from '../ui/UiField.vue'
-import UiInput from '../ui/UiInput.vue'
-import UiSelect from '../ui/UiSelect.vue'
+import UiButton from '../ui/UiButton.vue';
+import UiField from '../ui/UiField.vue';
+import UiInput from '../ui/UiInput.vue';
+import UiSelect from '../ui/UiSelect.vue';
 
-const model = defineModel<string>({ default: '' })
+const model = defineModel<string>({ default: '' });
 
 const props = defineProps<{
-  label: string
-  hint?: string
-  error?: string
-  invalid?: boolean
-  placeholder?: string
-  browseLabel: string
-  desktopPath?: string
-  appRootPath?: string
-  desktopLabel: string
-  appRootLabel: string
-  customLabel: string
-  browseVisible?: boolean
-}>()
+  label: string;
+  hint?: string;
+  error?: string;
+  invalid?: boolean;
+  placeholder?: string;
+  browseLabel: string;
+  desktopPath?: string;
+  appRootPath?: string;
+  desktopLabel: string;
+  appRootLabel: string;
+  customLabel: string;
+  browseVisible?: boolean;
+}>();
 
 const emit = defineEmits<{
-  (e: 'browse'): void
-  (e: 'blur'): void
-}>()
+  (e: 'browse'): void;
+  (e: 'blur'): void;
+}>();
 
 const presetOptions = computed(() => {
   return [
@@ -36,38 +36,36 @@ const presetOptions = computed(() => {
     props.appRootPath?.trim()
       ? { label: props.appRootLabel, value: props.appRootPath.trim() }
       : null,
-  ].filter((option): option is { label: string; value: string } => Boolean(option))
-})
+  ].filter((option): option is { label: string; value: string } => Boolean(option));
+});
 
 const selectedPreset = computed(() => {
-  const currentValue = model.value.trim()
-  return presetOptions.value.some((option) => option.value === currentValue)
-    ? currentValue
-    : ''
-})
+  const currentValue = model.value.trim();
+  return presetOptions.value.some((option) => option.value === currentValue) ? currentValue : '';
+});
 
 const layoutClass = computed(() => {
   if (presetOptions.value.length > 0 && props.browseVisible) {
-    return 'md:grid-cols-[180px_minmax(0,1fr)_auto]'
+    return 'md:grid-cols-[180px_minmax(0,1fr)_auto]';
   }
 
   if (presetOptions.value.length > 0) {
-    return 'md:grid-cols-[180px_minmax(0,1fr)]'
+    return 'md:grid-cols-[180px_minmax(0,1fr)]';
   }
 
   if (props.browseVisible) {
-    return 'md:grid-cols-[minmax(0,1fr)_auto]'
+    return 'md:grid-cols-[minmax(0,1fr)_auto]';
   }
 
-  return ''
-})
+  return '';
+});
 
 function handlePresetChange(nextValue: string): void {
   if (!nextValue) {
-    return
+    return;
   }
 
-  model.value = nextValue
+  model.value = nextValue;
 }
 </script>
 
@@ -86,12 +84,7 @@ function handlePresetChange(nextValue: string): void {
         </option>
       </UiSelect>
 
-      <UiInput
-        v-model="model"
-        :invalid="invalid"
-        :placeholder="placeholder"
-        @blur="emit('blur')"
-      />
+      <UiInput v-model="model" :invalid="invalid" :placeholder="placeholder" @blur="emit('blur')" />
 
       <UiButton v-if="browseVisible" @click="emit('browse')">
         {{ browseLabel }}

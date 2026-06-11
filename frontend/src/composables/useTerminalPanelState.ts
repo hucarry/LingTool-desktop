@@ -1,19 +1,19 @@
-import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { onBeforeUnmount, onMounted, watch } from 'vue';
 
-import { useI18n } from './useI18n'
-import { useTerminalPanelActions } from './terminalPanel/useTerminalPanelActions'
-import { useTerminalPanelComputed } from './terminalPanel/useTerminalPanelComputed'
-import { useTerminalPanelUiState } from './terminalPanel/useTerminalPanelUiState'
-import type { TerminalPanelActions, TerminalPanelProps } from './terminalPanel/types'
+import { useI18n } from './useI18n';
+import { useTerminalPanelActions } from './terminalPanel/useTerminalPanelActions';
+import { useTerminalPanelComputed } from './terminalPanel/useTerminalPanelComputed';
+import { useTerminalPanelUiState } from './terminalPanel/useTerminalPanelUiState';
+import type { TerminalPanelActions, TerminalPanelProps } from './terminalPanel/types';
 
-export type { TerminalPanelActions, TerminalPanelProps } from './terminalPanel/types'
+export type { TerminalPanelActions, TerminalPanelProps } from './terminalPanel/types';
 
 export function useTerminalPanelState(options: {
-  props: TerminalPanelProps
-  actions: TerminalPanelActions
+  props: TerminalPanelProps;
+  actions: TerminalPanelActions;
 }) {
-  const { props, actions } = options
-  const { t, formatSessionCount } = useI18n()
+  const { props, actions } = options;
+  const { t, formatSessionCount } = useI18n();
 
   const {
     shellInput,
@@ -24,7 +24,7 @@ export function useTerminalPanelState(options: {
     focusedTerminalId,
     pendingSplitCreation,
     persistTerminalPanelUiState,
-  } = useTerminalPanelUiState()
+  } = useTerminalPanelUiState();
 
   const computedState = useTerminalPanelComputed({
     props,
@@ -34,7 +34,7 @@ export function useTerminalPanelState(options: {
     pendingSplitCreation,
     t,
     formatSessionCount,
-  })
+  });
 
   const actionState = useTerminalPanelActions({
     props,
@@ -51,29 +51,29 @@ export function useTerminalPanelState(options: {
     resolvedSecondaryTerminalId: computedState.resolvedSecondaryTerminalId,
     terminalIdList: computedState.terminalIdList,
     findAlternativeTerminalId: computedState.findAlternativeTerminalId,
-  })
+  });
 
   watch(
     () => [computedState.primaryTerminalId.value, computedState.terminalIdList.value.join('|')],
     () => {
-      actionState.syncActiveStateOnTerminalChange()
+      actionState.syncActiveStateOnTerminalChange();
     },
-    { immediate: true },
-  )
+    { immediate: true }
+  );
 
   watch(
     () => actionState.contextMenu.terminalId,
     () => {
-      actionState.ensureContextMenuTerminalExists()
-    },
-  )
+      actionState.ensureContextMenuTerminalExists();
+    }
+  );
 
   watch(
     () => showToolbar.value,
     () => {
-      actionState.closeContextMenu()
-    },
-  )
+      actionState.closeContextMenu();
+    }
+  );
 
   watch(
     () => [
@@ -85,32 +85,32 @@ export function useTerminalPanelState(options: {
       focusedTerminalId.value,
     ],
     () => {
-      persistTerminalPanelUiState()
-    },
-  )
+      persistTerminalPanelUiState();
+    }
+  );
 
   watch(
     () => props.visible,
     (visible) => {
       if (!visible) {
-        actionState.closeContextMenu()
+        actionState.closeContextMenu();
       }
-    },
-  )
+    }
+  );
 
   onMounted(() => {
-    window.addEventListener('mousedown', actionState.onGlobalPointerDown)
-    window.addEventListener('keydown', actionState.onGlobalKeyDown)
-    window.addEventListener('blur', actionState.closeContextMenu)
-    window.addEventListener('resize', actionState.closeContextMenu)
-  })
+    window.addEventListener('mousedown', actionState.onGlobalPointerDown);
+    window.addEventListener('keydown', actionState.onGlobalKeyDown);
+    window.addEventListener('blur', actionState.closeContextMenu);
+    window.addEventListener('resize', actionState.closeContextMenu);
+  });
 
   onBeforeUnmount(() => {
-    window.removeEventListener('mousedown', actionState.onGlobalPointerDown)
-    window.removeEventListener('keydown', actionState.onGlobalKeyDown)
-    window.removeEventListener('blur', actionState.closeContextMenu)
-    window.removeEventListener('resize', actionState.closeContextMenu)
-  })
+    window.removeEventListener('mousedown', actionState.onGlobalPointerDown);
+    window.removeEventListener('keydown', actionState.onGlobalKeyDown);
+    window.removeEventListener('blur', actionState.closeContextMenu);
+    window.removeEventListener('resize', actionState.closeContextMenu);
+  });
 
   return {
     commandTargetLabel: computedState.commandTargetLabel,
@@ -154,5 +154,5 @@ export function useTerminalPanelState(options: {
     useCurrentCwd: actionState.useCurrentCwd,
     useCurrentShell: actionState.useCurrentShell,
     changeSecondaryTerminal: actionState.changeSecondaryTerminal,
-  }
+  };
 }

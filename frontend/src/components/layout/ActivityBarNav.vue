@@ -1,19 +1,19 @@
 <script setup lang="ts">
 interface MenuItem {
-  path: '/python' | '/tools' | '/tools/new' | '/settings' | '/ai-settings'
-  glyph: string
-  title: string
+  path: '/python' | '/tools' | '/tools/new' | '/settings' | '/ai-settings';
+  glyph: string;
+  title: string;
 }
 
 defineProps<{
-  items: MenuItem[]
-  activePath: MenuItem['path']
-  compact?: boolean
-}>()
+  items: MenuItem[];
+  activePath: MenuItem['path'];
+  compact?: boolean;
+}>();
 
 const emit = defineEmits<{
-  (e: 'navigate', path: MenuItem['path']): void
-}>()
+  (e: 'navigate', path: MenuItem['path']): void;
+}>();
 </script>
 
 <template>
@@ -41,7 +41,11 @@ const emit = defineEmits<{
     >
       <span
         v-if="activePath === item.path"
-        :class="compact ? 'absolute inset-y-[6px] left-0 w-0.5 bg-accent' : 'absolute inset-y-[7px] left-0 w-0.5 bg-accent'"
+        :class="
+          compact
+            ? 'absolute inset-y-[6px] left-0 w-0.5 bg-accent'
+            : 'absolute inset-y-[7px] left-0 w-0.5 bg-accent'
+        "
       />
       <span
         :class="[

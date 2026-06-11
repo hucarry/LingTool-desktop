@@ -5,6 +5,8 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ToolHub.App", "ToolHub.App\ToolHub.App.csproj", "{652329B4-4595-49C8-A2C8-4A8B015BD3A3}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ToolHub.App.Tests", "ToolHub.App.Tests\ToolHub.App.Tests.csproj", "{9B177245-A81E-4BB0-8541-F6177AC5AFEB}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -27,6 +29,18 @@ Global
 		{652329B4-4595-49C8-A2C8-4A8B015BD3A3}.Release|x64.Build.0 = Release|Any CPU
 		{652329B4-4595-49C8-A2C8-4A8B015BD3A3}.Release|x86.ActiveCfg = Release|Any CPU
 		{652329B4-4595-49C8-A2C8-4A8B015BD3A3}.Release|x86.Build.0 = Release|Any CPU
+		{9B177245-A81E-4BB0-8541-F6177AC5AFEB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9B177245-A81E-4BB0-8541-F6177AC5AFEB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9B177245-A81E-4BB0-8541-F6177AC5AFEB}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{9B177245-A81E-4BB0-8541-F6177AC5AFEB}.Debug|x64.Build.0 = Debug|Any CPU
+		{9B177245-A81E-4BB0-8541-F6177AC5AFEB}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{9B177245-A81E-4BB0-8541-F6177AC5AFEB}.Debug|x86.Build.0 = Debug|Any CPU
+		{9B177245-A81E-4BB0-8541-F6177AC5AFEB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9B177245-A81E-4BB0-8541-F6177AC5AFEB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9B177245-A81E-4BB0-8541-F6177AC5AFEB}.Release|x64.ActiveCfg = Release|Any CPU
+		{9B177245-A81E-4BB0-8541-F6177AC5AFEB}.Release|x64.Build.0 = Release|Any CPU
+		{9B177245-A81E-4BB0-8541-F6177AC5AFEB}.Release|x86.ActiveCfg = Release|Any CPU
+		{9B177245-A81E-4BB0-8541-F6177AC5AFEB}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

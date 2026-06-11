@@ -1,5 +1,4 @@
 using System.Net.Http.Headers;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
@@ -7,51 +6,39 @@ using ToolHub.App.Models;
 
 namespace ToolHub.App;
 
-internal sealed class AiSettingsService
+internal sealed class AiSettingsService : IAiSettingsService
 {
-    private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("ToolHub.AiSettings.v1");
-    private static readonly string[] DefaultApiBases =
-    [
-        "https://api.openai.com/v1",
-        "https://api.deepseek.com/v1",
-        "https://dashscope.aliyuncs.com/compatible-mode/v1"
-    ];
-
-    private readonly string _settingsFilePath;
     private readonly JsonSerializerOptions _jsonOptions;
     private readonly HttpClient _httpClient;
     private readonly ILogger<AiSettingsService> _logger;
+    private readonly AiSettingsStore _store;
     private readonly object _syncRoot = new();
 
-    public AiSettingsService(JsonSerializerOptions jsonOptions, ILogger<AiSettingsService> logger)
+    public AiSettingsService(
+        IHttpClientFactory httpClientFactory,
+        JsonSerializerOptions jsonOptions,
+        ILogger<AiSettingsService> logger,
+        string? settingsFilePath = null)
     {
         _jsonOptions = jsonOptions;
         _logger = logger;
-        _httpClient = new HttpClient
-        {
-            Timeout = TimeSpan.FromSeconds(45)
-        };
-
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        var settingsDirectory = string.IsNullOrWhiteSpace(appData)
-            ? Path.Combine(AppContext.BaseDirectory, "user-settings")
-            : Path.Combine(appData, "ToolHub");
-        _settingsFilePath = Path.Combine(settingsDirectory, "ai-settings.json");
+        _httpClient = httpClientFactory.CreateClient("AiClient");
+        _store = new AiSettingsStore(settingsFilePath, jsonOptions, logger);
     }
 
-    internal AiSettingsView GetSettingsView()
+    public AiSettingsView GetSettingsView()
     {
         lock (_syncRoot)
         {
-            return ToView(ReadSettings());
+            return ToView(_store.ReadSettings());
         }
     }
 
-    internal AiSettingsView SaveSettings(SaveAiSettingsRequest request)
+    public AiSettingsView SaveSettings(SaveAiSettingsRequest request)
     {
         lock (_syncRoot)
         {
-            var current = ReadSettings();
+            var current = _store.ReadSettings();
             current.IsCloudModelEnabled = request.IsCloudModelEnabled;
             current.ApiBase = NormalizeApiBase(request.ApiBase);
             current.Model = NormalizeOptional(request.Model) ?? string.Empty;
@@ -66,17 +53,17 @@ internal sealed class AiSettingsService
                 var normalizedKey = request.ApiKey.Trim();
                 current.ProtectedApiKey = normalizedKey.Length == 0
                     ? null
-                    : ProtectSecret(normalizedKey);
+                    : AiSettingsStore.ProtectSecret(normalizedKey);
             }
 
-            SaveSettingsFile(current);
+            _store.SaveSettingsFile(current);
             return ToView(current);
         }
     }
 
-    internal async Task<AiConnectionTestResult> TestConnectionAsync(CancellationToken cancellationToken = default)
+    public async Task<AiConnectionTestResult> TestConnectionAsync(CancellationToken cancellationToken = default)
     {
-        var settings = ReadSettings();
+        var settings = _store.ReadSettings();
         try
         {
             var baseUrl = RequireApiBase(settings);
@@ -112,9 +99,9 @@ internal sealed class AiSettingsService
         }
     }
 
-    internal async Task<AiModelTestResult> TestModelAsync(string? model, CancellationToken cancellationToken = default)
+    public async Task<AiModelTestResult> TestModelAsync(string? model, CancellationToken cancellationToken = default)
     {
-        var settings = ReadSettings();
+        var settings = _store.ReadSettings();
         var selectedModel = NormalizeOptional(model) ?? settings.Model;
 
         try
@@ -170,12 +157,12 @@ internal sealed class AiSettingsService
         }
     }
 
-    internal async Task SendChatAsync(
+    public async Task SendChatAsync(
         IReadOnlyList<AiChatMessage> messages,
         Action<string> onChunk,
         CancellationToken cancellationToken = default)
     {
-        var settings = ReadSettings();
+        var settings = _store.ReadSettings();
         var baseUrl = RequireApiBase(settings);
         if (string.IsNullOrWhiteSpace(settings.Model))
         {
@@ -239,47 +226,7 @@ internal sealed class AiSettingsService
         }
     }
 
-    private AiSettingsStorage ReadSettings()
-    {
-        try
-        {
-            if (!File.Exists(_settingsFilePath))
-            {
-                return CreateDefaultSettings();
-            }
-
-            var json = File.ReadAllText(_settingsFilePath, Encoding.UTF8);
-            var settings = JsonSerializer.Deserialize<AiSettingsStorage>(json, _jsonOptions)
-                ?? CreateDefaultSettings();
-            settings.ApiBase = NormalizeApiBase(settings.ApiBase);
-            settings.Model = settings.Model?.Trim() ?? string.Empty;
-            settings.SavedApiBases = NormalizeSavedApiBases(settings.SavedApiBases, settings.ApiBase);
-            return settings;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to read AI settings. Falling back to defaults.");
-            return CreateDefaultSettings();
-        }
-    }
-
-    private void SaveSettingsFile(AiSettingsStorage settings)
-    {
-        var directory = Path.GetDirectoryName(_settingsFilePath);
-        if (!string.IsNullOrWhiteSpace(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        var writeOptions = new JsonSerializerOptions(_jsonOptions)
-        {
-            WriteIndented = true
-        };
-        var json = JsonSerializer.Serialize(settings, writeOptions);
-        File.WriteAllText(_settingsFilePath, json, Encoding.UTF8);
-    }
-
-    private AiSettingsView ToView(AiSettingsStorage settings)
+    private AiSettingsView ToView(AiSettingsStore.AiSettingsStorage settings)
     {
         return new AiSettingsView
         {
@@ -291,19 +238,9 @@ internal sealed class AiSettingsService
         };
     }
 
-    private static AiSettingsStorage CreateDefaultSettings()
-    {
-        return new AiSettingsStorage
-        {
-            ApiBase = DefaultApiBases[0],
-            Model = "gpt-3.5-turbo",
-            SavedApiBases = DefaultApiBases.ToList()
-        };
-    }
-
     private static string NormalizeApiBase(string? value)
     {
-        var normalized = NormalizeOptional(value) ?? DefaultApiBases[0];
+        var normalized = NormalizeOptional(value) ?? "https://api.openai.com/v1";
         return normalized.TrimEnd('/');
     }
 
@@ -315,7 +252,13 @@ internal sealed class AiSettingsService
     private static List<string> NormalizeSavedApiBases(IEnumerable<string>? values, string currentApiBase)
     {
         var result = new List<string>();
-        foreach (var value in (values ?? DefaultApiBases).Append(currentApiBase))
+        var defaults = new[]
+        {
+            "https://api.openai.com/v1",
+            "https://api.deepseek.com/v1",
+            "https://dashscope.aliyuncs.com/compatible-mode/v1"
+        };
+        foreach (var value in (values ?? defaults).Append(currentApiBase))
         {
             var normalized = NormalizeOptional(value)?.TrimEnd('/');
             if (normalized is not null && !result.Contains(normalized, StringComparer.OrdinalIgnoreCase))
@@ -327,7 +270,7 @@ internal sealed class AiSettingsService
         return result;
     }
 
-    private string RequireApiBase(AiSettingsStorage settings)
+    private string RequireApiBase(AiSettingsStore.AiSettingsStorage settings)
     {
         var baseUrl = NormalizeApiBase(settings.ApiBase);
         if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri)
@@ -340,7 +283,7 @@ internal sealed class AiSettingsService
     }
 
     private HttpRequestMessage CreateJsonRequest(
-        AiSettingsStorage settings,
+        AiSettingsStore.AiSettingsStorage settings,
         HttpMethod method,
         string url,
         object payload)
@@ -351,53 +294,16 @@ internal sealed class AiSettingsService
         return request;
     }
 
-    private HttpRequestMessage CreateRequest(AiSettingsStorage settings, HttpMethod method, string url)
+    private HttpRequestMessage CreateRequest(AiSettingsStore.AiSettingsStorage settings, HttpMethod method, string url)
     {
         var request = new HttpRequestMessage(method, url);
-        var apiKey = UnprotectSecret(settings.ProtectedApiKey);
+        var apiKey = _store.UnprotectSecret(settings.ProtectedApiKey);
         if (!string.IsNullOrWhiteSpace(apiKey))
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
         }
 
         return request;
-    }
-
-    private static string ProtectSecret(string value)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            throw new PlatformNotSupportedException("AI API key encryption requires Windows DPAPI.");
-        }
-
-        var plain = Encoding.UTF8.GetBytes(value);
-        var encrypted = ProtectedData.Protect(plain, Entropy, DataProtectionScope.CurrentUser);
-        return Convert.ToBase64String(encrypted);
-    }
-
-    private string? UnprotectSecret(string? protectedValue)
-    {
-        if (string.IsNullOrWhiteSpace(protectedValue))
-        {
-            return null;
-        }
-
-        try
-        {
-            if (!OperatingSystem.IsWindows())
-            {
-                throw new PlatformNotSupportedException("AI API key decryption requires Windows DPAPI.");
-            }
-
-            var encrypted = Convert.FromBase64String(protectedValue);
-            var plain = ProtectedData.Unprotect(encrypted, Entropy, DataProtectionScope.CurrentUser);
-            return Encoding.UTF8.GetString(plain);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to decrypt saved AI API key.");
-            return null;
-        }
     }
 
     private static List<string> ExtractModels(string json)
@@ -520,18 +426,5 @@ internal sealed class AiSettingsService
     private static bool IsSupportedRole(string role)
     {
         return role.Trim().ToLowerInvariant() is "system" or "user" or "assistant";
-    }
-
-    private sealed class AiSettingsStorage
-    {
-        public bool IsCloudModelEnabled { get; set; }
-
-        public string ApiBase { get; set; } = string.Empty;
-
-        public string? ProtectedApiKey { get; set; }
-
-        public string Model { get; set; } = string.Empty;
-
-        public List<string> SavedApiBases { get; set; } = new();
     }
 }

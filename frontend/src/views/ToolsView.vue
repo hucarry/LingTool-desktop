@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-import { storeToRefs } from 'pinia'
-import { useRouter } from 'vue-router'
+import { onMounted } from 'vue';
+import { storeToRefs } from 'pinia';
+import { useRouter } from 'vue-router';
 
-import ToolList from '../components/ToolList.vue'
-import { useToolsStore } from '../stores/tools'
-import type { ToolItem } from '../types'
-import { isUrlToolType } from '../utils/toolTypes'
+import ToolList from '../components/ToolList.vue';
+import { useToolsStore } from '../stores/tools';
+import type { ToolItem } from '../types';
+import { isUrlToolType } from '../utils/toolTypes';
 
-const router = useRouter()
-const toolsStore = useToolsStore()
+const router = useRouter();
+const toolsStore = useToolsStore();
 const {
   tools,
   loadingTools,
@@ -17,25 +17,25 @@ const {
   deletingTools,
   editToolPathSelection,
   editToolRuntimeSelection,
-} = storeToRefs(toolsStore)
+} = storeToRefs(toolsStore);
 
 onMounted(() => {
   if (!loadingTools.value && tools.value.length === 0) {
-    toolsStore.fetchTools()
+    toolsStore.fetchTools();
   }
-})
+});
 
 function runToolDirect(tool: ToolItem): void {
   if (isUrlToolType(tool.type)) {
-    toolsStore.openUrlTool(tool.id)
-    return
+    toolsStore.openUrlTool(tool.id);
+    return;
   }
 
   toolsStore.runToolInTerminal({
     toolId: tool.id,
     args: {},
     runtimePath: tool.runtimePath,
-  })
+  });
 }
 </script>
 
@@ -54,8 +54,12 @@ function runToolDirect(tool: ToolItem): void {
       @run-tool="runToolDirect"
       @update-tool="toolsStore.updateTool"
       @delete-tools="toolsStore.deleteTools"
-      @pick-edit-tool-path="({ defaultPath, toolType }) => toolsStore.pickEditToolPath(defaultPath, toolType)"
-      @pick-edit-tool-runtime="({ defaultPath, toolType }) => toolsStore.pickEditToolRuntime(defaultPath, toolType)"
+      @pick-edit-tool-path="
+        ({ defaultPath, toolType }) => toolsStore.pickEditToolPath(defaultPath, toolType)
+      "
+      @pick-edit-tool-runtime="
+        ({ defaultPath, toolType }) => toolsStore.pickEditToolRuntime(defaultPath, toolType)
+      "
     />
   </section>
 </template>

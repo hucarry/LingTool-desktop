@@ -1,34 +1,34 @@
 <script setup lang="ts">
-import { defineAsyncComponent } from 'vue'
+import { defineAsyncComponent } from 'vue';
 
-const TerminalViewport = defineAsyncComponent(() => import('../TerminalViewport.vue'))
+const TerminalViewport = defineAsyncComponent(() => import('../TerminalViewport.vue'));
 
 defineProps<{
-  visible: boolean
-  terminalId: string
-  outputs: string[]
+  visible: boolean;
+  terminalId: string;
+  outputs: string[];
   terminal: {
-    cwd?: string
-    status?: string
-  } | null
-  title: string
-  pathTitle?: string
-  pathText: string
-  statusText: string
-  focused: boolean
-  target: boolean
-  roleLabel?: string
-  closeLabel?: string
-  emptyTitle: string
-  emptyDesc: string
-}>()
+    cwd?: string;
+    status?: string;
+  } | null;
+  title: string;
+  pathTitle?: string;
+  pathText: string;
+  statusText: string;
+  focused: boolean;
+  target: boolean;
+  roleLabel?: string;
+  closeLabel?: string;
+  emptyTitle: string;
+  emptyDesc: string;
+}>();
 
 const emit = defineEmits<{
-  (e: 'focus-terminal', terminalId: string): void
-  (e: 'input', payload: { terminalId: string; data: string }): void
-  (e: 'resize', payload: { terminalId: string; cols: number; rows: number }): void
-  (e: 'close-pane'): void
-}>()
+  (e: 'focus-terminal', terminalId: string): void;
+  (e: 'input', payload: { terminalId: string; data: string }): void;
+  (e: 'resize', payload: { terminalId: string; cols: number; rows: number }): void;
+  (e: 'close-pane'): void;
+}>();
 </script>
 
 <template>
@@ -42,7 +42,9 @@ const emit = defineEmits<{
         <span v-if="roleLabel" class="pane-meta">{{ roleLabel }}</span>
         <span v-if="target" class="pane-target-tag">INPUT</span>
         <span class="pane-status" :class="terminal?.status">{{ statusText }}</span>
-        <button v-if="closeLabel" class="pane-close" type="button" @click="emit('close-pane')">{{ closeLabel }}</button>
+        <button v-if="closeLabel" class="pane-close" type="button" @click="emit('close-pane')">
+          {{ closeLabel }}
+        </button>
       </div>
     </header>
 

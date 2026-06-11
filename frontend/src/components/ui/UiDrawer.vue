@@ -1,9 +1,12 @@
 <script setup lang="ts">
-withDefaults(defineProps<{
-  widthClass?: string
-}>(), {
-  widthClass: 'w-[min(520px,100vw)]',
-})
+withDefaults(
+  defineProps<{
+    widthClass?: string;
+  }>(),
+  {
+    widthClass: 'w-[min(520px,100vw)]',
+  }
+);
 </script>
 
 <template>

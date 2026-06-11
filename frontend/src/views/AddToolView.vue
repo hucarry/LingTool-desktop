@@ -1,28 +1,29 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
-import { storeToRefs } from 'pinia'
+import { computed, watch } from 'vue';
+import { storeToRefs } from 'pinia';
 
-import UiButton from '../components/ui/UiButton.vue'
-import UiField from '../components/ui/UiField.vue'
-import UiInput from '../components/ui/UiInput.vue'
-import UiPanel from '../components/ui/UiPanel.vue'
-import UiSelect from '../components/ui/UiSelect.vue'
-import UiTextarea from '../components/ui/UiTextarea.vue'
-import ToolArgsEditor from '../components/tools/ToolArgsEditor.vue'
-import ToolPathField from '../components/tools/ToolPathField.vue'
-import { useI18n } from '../composables/useI18n'
-import { useNotify } from '../composables/useNotify'
-import { useToolForm } from '../composables/useToolForm'
-import { useSettingsStore } from '../stores/settings'
-import { useToolsStore } from '../stores/tools'
-import { supportsPathBrowse } from '../utils/toolTypes'
+import UiButton from '../components/ui/UiButton.vue';
+import UiField from '../components/ui/UiField.vue';
+import UiInput from '../components/ui/UiInput.vue';
+import UiPanel from '../components/ui/UiPanel.vue';
+import UiSelect from '../components/ui/UiSelect.vue';
+import UiTextarea from '../components/ui/UiTextarea.vue';
+import ToolArgsEditor from '../components/tools/ToolArgsEditor.vue';
+import ToolPathField from '../components/tools/ToolPathField.vue';
+import { useI18n } from '../composables/useI18n';
+import { useNotify } from '../composables/useNotify';
+import { useToolForm } from '../composables/useToolForm';
+import { useSettingsStore } from '../stores/settings';
+import { useToolsStore } from '../stores/tools';
+import { supportsPathBrowse } from '../utils/toolTypes';
 
-const toolsStore = useToolsStore()
-const settingsStore = useSettingsStore()
-const { addToolPathSelection, addToolRuntimeSelection, lastAddedToolId, addingTool } = storeToRefs(toolsStore)
-const { appRootPath, desktopPath } = storeToRefs(settingsStore)
-const { t } = useI18n()
-const notify = useNotify()
+const toolsStore = useToolsStore();
+const settingsStore = useSettingsStore();
+const { addToolPathSelection, addToolRuntimeSelection, lastAddedToolId, addingTool } =
+  storeToRefs(toolsStore);
+const { appRootPath, desktopPath } = storeToRefs(settingsStore);
+const { t } = useI18n();
+const notify = useNotify();
 const {
   form,
   submitAttempted,
@@ -39,98 +40,96 @@ const {
   createPayload,
   markTouched,
   shouldShowError,
-} = useToolForm('python')
+} = useToolForm('python');
 
 const toolPathLabel = computed(() => {
   if (form.type === 'command') {
-    return t('addTool.commandPath')
+    return t('addTool.commandPath');
   }
 
   if (form.type === 'url') {
-    return t('addTool.urlPath')
+    return t('addTool.urlPath');
   }
 
-  return t('addTool.toolPath')
-})
+  return t('addTool.toolPath');
+});
 
 const runtimeLabel = computed(() => {
-  return form.type === 'python'
-    ? t('addTool.pythonPath')
-    : t('addTool.nodeRuntimePath')
-})
+  return form.type === 'python' ? t('addTool.pythonPath') : t('addTool.nodeRuntimePath');
+});
 
 watch(addToolPathSelection, (path) => {
   if (path?.trim()) {
-    applyPathSuggestion(path, true)
+    applyPathSuggestion(path, true);
   }
-})
+});
 
 watch(addToolRuntimeSelection, (path) => {
   if (path?.trim()) {
-    applyRuntimeSuggestion(path)
+    applyRuntimeSuggestion(path);
   }
-})
+});
 
 watch(lastAddedToolId, (toolId) => {
   if (toolId) {
-    resetForm()
+    resetForm();
   }
-})
+});
 
 watch(
   () => form.type,
   (nextType) => {
     if (!needsRuntimePath.value) {
-      form.runtimePath = ''
+      form.runtimePath = '';
     }
 
     if (nextType === 'url') {
-      form.cwd = ''
-      form.argsTemplate = ''
-      form.argsSpec = null
-      form.argsMode = 'legacy'
+      form.cwd = '';
+      form.argsTemplate = '';
+      form.argsSpec = null;
+      form.argsMode = 'legacy';
     }
-  },
-)
+  }
+);
 
 function browseToolPath(): void {
   if (!supportsPathBrowse(form.type)) {
-    return
+    return;
   }
 
-  const defaultPath = form.path.trim() || form.cwd.trim() || undefined
-  toolsStore.pickAddToolPath(defaultPath, form.type)
+  const defaultPath = form.path.trim() || form.cwd.trim() || undefined;
+  toolsStore.pickAddToolPath(defaultPath, form.type);
 }
 
 function browseRuntimePath(): void {
-  const defaultPath = form.runtimePath.trim() || form.cwd.trim() || form.path.trim() || undefined
-  toolsStore.pickAddToolRuntime(defaultPath, form.type)
+  const defaultPath = form.runtimePath.trim() || form.cwd.trim() || form.path.trim() || undefined;
+  toolsStore.pickAddToolRuntime(defaultPath, form.type);
 }
 
 function submit(): void {
-  submitAttempted.value = true
-  markTouched('id')
-  markTouched('name')
-  markTouched('path')
-  markTouched('runtimePath')
+  submitAttempted.value = true;
+  markTouched('id');
+  markTouched('name');
+  markTouched('path');
+  markTouched('runtimePath');
 
   if (firstValidationMessage.value) {
     notify.warning(firstValidationMessage.value, {
       groupKey: 'addTool.validation',
       mergeMode: 'replace',
-    })
-    return
+    });
+    return;
   }
 
-  toolsStore.addTool(createPayload())
+  toolsStore.addTool(createPayload());
 }
 
 function clearForm(): void {
-  resetForm()
+  resetForm();
   notify.info(t('addTool.resetDone'), {
     groupKey: 'addTool.reset',
     mergeMode: 'replace',
-  })
+  });
 }
 </script>
 
@@ -144,7 +143,9 @@ function clearForm(): void {
 
       <form class="space-y-3" @submit.prevent="submit">
         <div class="ui-panel space-y-1 bg-soft p-2.5">
-          <strong class="text-xs font-semibold text-foreground">{{ t('addTool.summaryTitle') }}</strong>
+          <strong class="text-xs font-semibold text-foreground">{{
+            t('addTool.summaryTitle')
+          }}</strong>
           <span class="text-xs text-muted">
             {{ form.path.trim() ? t('addTool.summaryReady') : t('addTool.summaryEmpty') }}
           </span>
@@ -176,7 +177,11 @@ function clearForm(): void {
             :error="shouldShowError('name') ? validationErrors.name : ''"
             class="col-span-1"
           >
-            <UiInput v-model="form.name" :invalid="shouldShowError('name')" @blur="markTouched('name')" />
+            <UiInput
+              v-model="form.name"
+              :invalid="shouldShowError('name')"
+              @blur="markTouched('name')"
+            />
           </UiField>
 
           <UiField :label="t('addTool.tags')" class="col-span-1">
@@ -226,7 +231,12 @@ function clearForm(): void {
             </UiField>
           </div>
 
-          <UiField v-if="!isUrlTool" :label="t('addTool.cwd')" :hint="t('addTool.cwdInlineHint')" class="sm:col-span-2 lg:col-span-2">
+          <UiField
+            v-if="!isUrlTool"
+            :label="t('addTool.cwd')"
+            :hint="t('addTool.cwdInlineHint')"
+            class="sm:col-span-2 lg:col-span-2"
+          >
             <UiInput v-model="form.cwd" />
           </UiField>
 
@@ -250,7 +260,9 @@ function clearForm(): void {
 
         <div class="flex justify-end gap-2 border-t border-border pt-3">
           <UiButton @click="clearForm">{{ t('addTool.clear') }}</UiButton>
-          <UiButton type="submit" variant="primary" :disabled="addingTool">{{ t('addTool.submit') }}</UiButton>
+          <UiButton type="submit" variant="primary" :disabled="addingTool">{{
+            t('addTool.submit')
+          }}</UiButton>
         </div>
       </form>
     </UiPanel>

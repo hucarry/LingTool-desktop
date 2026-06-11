@@ -142,6 +142,20 @@ cd frontend
 npm test
 ```
 
+执行前端代码规范检查（ESLint）：
+
+```powershell
+cd frontend
+npm run lint
+```
+
+执行前端代码格式化（Prettier）：
+
+```powershell
+cd frontend
+npm run format
+```
+
 执行前端生产构建：
 
 ```powershell
@@ -306,18 +320,42 @@ npm run generate:bridge-types
 
 ## 架构说明
 
-- 前端通过 `window.external.sendMessage(...)` 与 Photino 宿主通信
-- 宿主通过 `MessageRouter` 和 `MessageRouting/*` 处理消息分发
-- `ToolRegistry` 负责工具配置读写、规范化与视图投影
-- `ProcessManager` 负责直接运行工具
-- `TerminalManager` 负责内置终端与终端运行工具
-- `PythonPackageManager` 负责 Python 包查询与安装卸载
+### 1. 通信架构图
 
-当前宿主模型边界为：
+本项目采用基于 `Photino` 桥接协议的双向事件驱动架构，前端与宿主（.NET 后端）通过 JSON 消息进行异步通信，详细的数据交互流程如下：
 
-- `ToolDefinition`：持久化配置模型
-- `ToolItem`：前端回显与校验模型
-- `RunnableTool`：运行时最小模型
+```mermaid
+sequenceDiagram
+    participant FE as Vue 3 前端 (Pinia Store)
+    participant Bridge as window.external
+    participant Router as MessageRouter
+    participant Handler as Message Routing Handler
+    participant Service as 后端核心服务
+
+    FE->>Bridge: sendMessage(JSON字符串)
+    Bridge->>Router: Dispatch(MessageContext, rawMessage)
+    Router->>Handler: 调用绑定的委托方法
+    Handler->>Service: 执行具体业务逻辑 (如启动进程)
+    Service-->>Handler: 返回执行结果/触发事件
+    Handler-->>Bridge: SendMessage(OutgoingMessage)
+    Bridge-->>FE: 触发前端回调处理 (更新 Store 状态)
+```
+
+### 2. 消息分发机制 (Message Routing)
+- 前端发出的请求均带有一个 `type` 标识（如 `runTool`, `getTools`）。
+- 宿主通过注册了 `IMessageRouteRegistrar` 的各个 Handler 对这些 `type` 进行绑定，通过 `MessageRouter` 进行派发，消除了业务耦合。
+- 后端 `Messages.cs` 中定义的桥接类型常量会自动通过脚本同步生成前端的 TypeScript 声明，保证类型安全。
+
+### 3. 后端服务分层
+- **IToolRegistry**：负责 `tools.json` 工具定义的读写持久化、完整性校验。
+- **IProcessManager**：负责直接拉起子进程进行静默运行，并实时截获 StdOut/StdErr 重定向回前端。
+- **ITerminalManager**：通过 `Pty.Net` 构建底层伪终端，支持运行交互式脚本并实现多端分屏及 Resize。
+- **IPythonPackageService**：负责自适应 Python 解释器查找和 pip 依赖库版本查询、安装及卸载。
+
+### 4. 宿主模型边界
+- **ToolDefinition**：持久化配置模型（与 `tools.json` 格式直接对应）。
+- **ToolItem**：前端视图模型（含路径存在状态及有效性校验回显）。
+- **RunnableTool**：运行时最小模型（剥离冗余校验，直接提供可执行进程所需的精简配置）。
 
 ## 常见问题
 

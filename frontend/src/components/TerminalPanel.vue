@@ -1,24 +1,27 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed } from 'vue';
 
-import { useTerminalPanelState, type TerminalPanelProps } from '../composables/useTerminalPanelState'
-import TerminalContextMenu from './terminalPanel/TerminalContextMenu.vue'
-import TerminalPaneView from './terminalPanel/TerminalPaneView.vue'
-import TerminalPanelHeader from './terminalPanel/TerminalPanelHeader.vue'
-import TerminalProfileToolbar from './terminalPanel/TerminalProfileToolbar.vue'
-import TerminalSplitToolbar from './terminalPanel/TerminalSplitToolbar.vue'
+import {
+  useTerminalPanelState,
+  type TerminalPanelProps,
+} from '../composables/useTerminalPanelState';
+import TerminalContextMenu from './terminalPanel/TerminalContextMenu.vue';
+import TerminalPaneView from './terminalPanel/TerminalPaneView.vue';
+import TerminalPanelHeader from './terminalPanel/TerminalPanelHeader.vue';
+import TerminalProfileToolbar from './terminalPanel/TerminalProfileToolbar.vue';
+import TerminalSplitToolbar from './terminalPanel/TerminalSplitToolbar.vue';
 
-const props = defineProps<TerminalPanelProps>()
+const props = defineProps<TerminalPanelProps>();
 
 const emit = defineEmits<{
-  (e: 'selectTerminal', terminalId: string): void
-  (e: 'createTerminal', payload: { shell?: string; cwd?: string }): void
-  (e: 'stopTerminal', terminalId: string): void
-  (e: 'stopAllTerminals'): void
-  (e: 'input', payload: { terminalId: string; data: string }): void
-  (e: 'resizeTerminal', payload: { terminalId: string; cols: number; rows: number }): void
-  (e: 'clearOutput', terminalId: string): void
-}>()
+  (e: 'selectTerminal', terminalId: string): void;
+  (e: 'createTerminal', payload: { shell?: string; cwd?: string }): void;
+  (e: 'stopTerminal', terminalId: string): void;
+  (e: 'stopAllTerminals'): void;
+  (e: 'input', payload: { terminalId: string; data: string }): void;
+  (e: 'resizeTerminal', payload: { terminalId: string; cols: number; rows: number }): void;
+  (e: 'clearOutput', terminalId: string): void;
+}>();
 
 const {
   commandTargetLabel,
@@ -71,25 +74,25 @@ const {
     stopAllTerminals: () => emit('stopAllTerminals'),
     input: (payload) => emit('input', payload),
   },
-})
+});
 
 const primaryPanePathText = computed(() => {
-  return primaryTerminal.value?.cwd ? getCompactPath(primaryTerminal.value.cwd) : ''
-})
+  return primaryTerminal.value?.cwd ? getCompactPath(primaryTerminal.value.cwd) : '';
+});
 
 const secondaryPaneTitle = computed(() => {
   return resolvedSecondaryTerminalId.value
     ? getLabel(resolvedSecondaryTerminalId.value)
-    : t('terminal.creatingSplit')
-})
+    : t('terminal.creatingSplit');
+});
 
 const secondaryPanePathText = computed(() => {
-  return secondaryTerminal.value?.cwd ? getCompactPath(secondaryTerminal.value.cwd) : ''
-})
+  return secondaryTerminal.value?.cwd ? getCompactPath(secondaryTerminal.value.cwd) : '';
+});
 
 const secondaryPaneEmptyDesc = computed(() => {
-  return resolvedSecondaryTerminalId.value ? t('terminal.noSessions') : t('terminal.waitingSplit')
-})
+  return resolvedSecondaryTerminalId.value ? t('terminal.noSessions') : t('terminal.waitingSplit');
+});
 </script>
 
 <template>

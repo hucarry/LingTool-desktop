@@ -1,11 +1,8 @@
-import { ref } from 'vue'
+import { ref } from 'vue';
 
-import type {
-  PersistedTerminalPanelUiState,
-  TerminalPanelUiStateRefs,
-} from './types'
+import type { PersistedTerminalPanelUiState, TerminalPanelUiStateRefs } from './types';
 
-const TERMINAL_PANEL_UI_STORAGE_KEY = 'toolhub.terminalPanelUi'
+const TERMINAL_PANEL_UI_STORAGE_KEY = 'toolhub.terminalPanelUi';
 
 function createDefaultUiState(): PersistedTerminalPanelUiState {
   return {
@@ -15,50 +12,52 @@ function createDefaultUiState(): PersistedTerminalPanelUiState {
     splitEnabled: false,
     secondaryTerminalId: '',
     focusedTerminalId: '',
-  }
+  };
 }
 
 function loadPersistedTerminalPanelUiState(): PersistedTerminalPanelUiState {
   if (typeof window === 'undefined') {
-    return createDefaultUiState()
+    return createDefaultUiState();
   }
 
   try {
-    const raw = window.localStorage.getItem(TERMINAL_PANEL_UI_STORAGE_KEY)
+    const raw = window.localStorage.getItem(TERMINAL_PANEL_UI_STORAGE_KEY);
     if (!raw) {
-      throw new Error('missing terminal panel state')
+      throw new Error('missing terminal panel state');
     }
 
-    const parsed = JSON.parse(raw) as Partial<PersistedTerminalPanelUiState>
+    const parsed = JSON.parse(raw) as Partial<PersistedTerminalPanelUiState>;
     return {
       shellInput: typeof parsed.shellInput === 'string' ? parsed.shellInput : '',
       cwdInput: typeof parsed.cwdInput === 'string' ? parsed.cwdInput : '',
       showToolbar: parsed.showToolbar === true,
       splitEnabled: parsed.splitEnabled === true,
-      secondaryTerminalId: typeof parsed.secondaryTerminalId === 'string' ? parsed.secondaryTerminalId : '',
-      focusedTerminalId: typeof parsed.focusedTerminalId === 'string' ? parsed.focusedTerminalId : '',
-    }
+      secondaryTerminalId:
+        typeof parsed.secondaryTerminalId === 'string' ? parsed.secondaryTerminalId : '',
+      focusedTerminalId:
+        typeof parsed.focusedTerminalId === 'string' ? parsed.focusedTerminalId : '',
+    };
   } catch {
-    return createDefaultUiState()
+    return createDefaultUiState();
   }
 }
 
 export function useTerminalPanelUiState(): TerminalPanelUiStateRefs & {
-  persistTerminalPanelUiState(): void
+  persistTerminalPanelUiState(): void;
 } {
-  const persistedUiState = loadPersistedTerminalPanelUiState()
+  const persistedUiState = loadPersistedTerminalPanelUiState();
 
-  const shellInput = ref(persistedUiState.shellInput)
-  const cwdInput = ref(persistedUiState.cwdInput)
-  const showToolbar = ref(persistedUiState.showToolbar)
-  const splitEnabled = ref(persistedUiState.splitEnabled)
-  const secondaryTerminalId = ref(persistedUiState.secondaryTerminalId)
-  const focusedTerminalId = ref(persistedUiState.focusedTerminalId)
-  const pendingSplitCreation = ref(false)
+  const shellInput = ref(persistedUiState.shellInput);
+  const cwdInput = ref(persistedUiState.cwdInput);
+  const showToolbar = ref(persistedUiState.showToolbar);
+  const splitEnabled = ref(persistedUiState.splitEnabled);
+  const secondaryTerminalId = ref(persistedUiState.secondaryTerminalId);
+  const focusedTerminalId = ref(persistedUiState.focusedTerminalId);
+  const pendingSplitCreation = ref(false);
 
   function persistTerminalPanelUiState(): void {
     if (typeof window === 'undefined') {
-      return
+      return;
     }
 
     try {
@@ -71,8 +70,8 @@ export function useTerminalPanelUiState(): TerminalPanelUiStateRefs & {
           splitEnabled: splitEnabled.value,
           secondaryTerminalId: secondaryTerminalId.value,
           focusedTerminalId: focusedTerminalId.value,
-        } satisfies PersistedTerminalPanelUiState),
-      )
+        } satisfies PersistedTerminalPanelUiState)
+      );
     } catch {
       // ignore storage failures
     }
@@ -87,5 +86,5 @@ export function useTerminalPanelUiState(): TerminalPanelUiStateRefs & {
     focusedTerminalId,
     pendingSplitCreation,
     persistTerminalPanelUiState,
-  }
+  };
 }

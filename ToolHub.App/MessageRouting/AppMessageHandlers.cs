@@ -5,7 +5,7 @@ namespace ToolHub.App;
 
 internal sealed class AppMessageHandlers(
     IToolRegistry registry,
-    DiagnosticBundleService diagnosticBundleService) : IMessageRouteRegistrar
+    IDiagnosticBundleService diagnosticBundleService) : IMessageRouteRegistrar
 {
     public void Register(IDictionary<string, MessageHandler> handlers)
     {

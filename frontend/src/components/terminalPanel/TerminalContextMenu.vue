@@ -1,19 +1,19 @@
 <script setup lang="ts">
 defineProps<{
-  visible: boolean
-  x: number
-  y: number
-  terminalId: string
-  t: (key: string) => string
-}>()
+  visible: boolean;
+  x: number;
+  y: number;
+  terminalId: string;
+  t: (key: string) => string;
+}>();
 
 const emit = defineEmits<{
-  (e: 'split-with-terminal', terminalId: string): void
-  (e: 'clear-output'): void
-  (e: 'stop-terminal', terminalId: string): void
-  (e: 'stop-other-terminals', terminalId: string): void
-  (e: 'copy-terminal-id', terminalId: string): void
-}>()
+  (e: 'split-with-terminal', terminalId: string): void;
+  (e: 'clear-output'): void;
+  (e: 'stop-terminal', terminalId: string): void;
+  (e: 'stop-other-terminals', terminalId: string): void;
+  (e: 'copy-terminal-id', terminalId: string): void;
+}>();
 </script>
 
 <template>
@@ -24,11 +24,21 @@ const emit = defineEmits<{
       :style="{ left: `${x}px`, top: `${y}px` }"
       @mousedown.stop
     >
-      <button class="menu-item" type="button" @click="emit('split-with-terminal', terminalId)">{{ t('terminal.split') }}</button>
-      <button class="menu-item" type="button" @click="emit('clear-output')">{{ t('terminal.clearActive') }}</button>
-      <button class="menu-item danger" type="button" @click="emit('stop-terminal', terminalId)">{{ t('terminal.kill') }}</button>
-      <button class="menu-item" type="button" @click="emit('stop-other-terminals', terminalId)">{{ t('terminal.killOthers') }}</button>
-      <button class="menu-item" type="button" @click="emit('copy-terminal-id', terminalId)">{{ t('terminal.copyId') }}</button>
+      <button class="menu-item" type="button" @click="emit('split-with-terminal', terminalId)">
+        {{ t('terminal.split') }}
+      </button>
+      <button class="menu-item" type="button" @click="emit('clear-output')">
+        {{ t('terminal.clearActive') }}
+      </button>
+      <button class="menu-item danger" type="button" @click="emit('stop-terminal', terminalId)">
+        {{ t('terminal.kill') }}
+      </button>
+      <button class="menu-item" type="button" @click="emit('stop-other-terminals', terminalId)">
+        {{ t('terminal.killOthers') }}
+      </button>
+      <button class="menu-item" type="button" @click="emit('copy-terminal-id', terminalId)">
+        {{ t('terminal.copyId') }}
+      </button>
     </div>
   </teleport>
 </template>

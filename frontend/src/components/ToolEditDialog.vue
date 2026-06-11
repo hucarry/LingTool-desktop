@@ -1,42 +1,42 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
-import { storeToRefs } from 'pinia'
+import { computed, watch } from 'vue';
+import { storeToRefs } from 'pinia';
 
-import UiButton from './ui/UiButton.vue'
-import UiField from './ui/UiField.vue'
-import UiInput from './ui/UiInput.vue'
-import UiOverlay from './ui/UiOverlay.vue'
-import UiPanel from './ui/UiPanel.vue'
-import UiSelect from './ui/UiSelect.vue'
-import UiTextarea from './ui/UiTextarea.vue'
-import ToolArgsEditor from './tools/ToolArgsEditor.vue'
-import ToolPathField from './tools/ToolPathField.vue'
-import { useI18n } from '../composables/useI18n'
-import { useNotify } from '../composables/useNotify'
-import { useToolForm } from '../composables/useToolForm'
-import { useSettingsStore } from '../stores/settings'
-import type { AddToolPayload, ToolItem } from '../types'
-import { supportsPathBrowse } from '../utils/toolTypes'
+import UiButton from './ui/UiButton.vue';
+import UiField from './ui/UiField.vue';
+import UiInput from './ui/UiInput.vue';
+import UiOverlay from './ui/UiOverlay.vue';
+import UiPanel from './ui/UiPanel.vue';
+import UiSelect from './ui/UiSelect.vue';
+import UiTextarea from './ui/UiTextarea.vue';
+import ToolArgsEditor from './tools/ToolArgsEditor.vue';
+import ToolPathField from './tools/ToolPathField.vue';
+import { useI18n } from '../composables/useI18n';
+import { useNotify } from '../composables/useNotify';
+import { useToolForm } from '../composables/useToolForm';
+import { useSettingsStore } from '../stores/settings';
+import type { AddToolPayload, ToolItem } from '../types';
+import { supportsPathBrowse } from '../utils/toolTypes';
 
 const props = defineProps<{
-  visible: boolean
-  tool: ToolItem | null
-  updating?: boolean
-  editToolPathSelection?: string
-  editToolRuntimeSelection?: string
-}>()
+  visible: boolean;
+  tool: ToolItem | null;
+  updating?: boolean;
+  editToolPathSelection?: string;
+  editToolRuntimeSelection?: string;
+}>();
 
 const emit = defineEmits<{
-  (e: 'update:visible', value: boolean): void
-  (e: 'save', payload: AddToolPayload): void
-  (e: 'pickToolPath', payload: { defaultPath?: string; toolType?: string }): void
-  (e: 'pickToolRuntime', payload: { defaultPath?: string; toolType?: string }): void
-}>()
+  (e: 'update:visible', value: boolean): void;
+  (e: 'save', payload: AddToolPayload): void;
+  (e: 'pickToolPath', payload: { defaultPath?: string; toolType?: string }): void;
+  (e: 'pickToolRuntime', payload: { defaultPath?: string; toolType?: string }): void;
+}>();
 
-const { t } = useI18n()
-const notify = useNotify()
-const settingsStore = useSettingsStore()
-const { appRootPath, desktopPath } = storeToRefs(settingsStore)
+const { t } = useI18n();
+const notify = useNotify();
+const settingsStore = useSettingsStore();
+const { appRootPath, desktopPath } = storeToRefs(settingsStore);
 const {
   form,
   submitAttempted,
@@ -53,154 +53,161 @@ const {
   markTouched,
   resetValidationState,
   shouldShowError,
-} = useToolForm('python')
+} = useToolForm('python');
 
 const invalidToolSummary = computed(() => {
   if (!props.tool || props.tool.valid) {
-    return ''
+    return '';
   }
 
-  return props.tool.validationMessage?.trim() || t('tools.invalidHint')
-})
+  return props.tool.validationMessage?.trim() || t('tools.invalidHint');
+});
 
 const toolPathLabel = computed(() => {
   if (form.type === 'command') {
-    return t('addTool.commandPath')
+    return t('addTool.commandPath');
   }
 
   if (form.type === 'url') {
-    return t('addTool.urlPath')
+    return t('addTool.urlPath');
   }
 
-  return t('tools.path')
-})
+  return t('tools.path');
+});
 
 const runtimeLabel = computed(() => {
-  return form.type === 'python'
-    ? t('addTool.pythonPath')
-    : t('addTool.nodeRuntimePath')
-})
+  return form.type === 'python' ? t('addTool.pythonPath') : t('addTool.nodeRuntimePath');
+});
 
 watch(
   () => props.tool,
   (tool) => {
     if (tool) {
-      setFromTool(tool)
+      setFromTool(tool);
     }
   },
-  { immediate: true },
-)
+  { immediate: true }
+);
 
 watch(
   () => props.editToolPathSelection,
   (path) => {
     if (props.visible && path?.trim()) {
-      applyPathSuggestion(path, false)
+      applyPathSuggestion(path, false);
     }
-  },
-)
+  }
+);
 
 watch(
   () => props.editToolRuntimeSelection,
   (path) => {
     if (props.visible && path?.trim()) {
-      applyRuntimeSuggestion(path)
+      applyRuntimeSuggestion(path);
     }
-  },
-)
+  }
+);
 
 watch(
   () => form.type,
   (nextType) => {
     if (!needsRuntimePath.value) {
-      form.runtimePath = ''
+      form.runtimePath = '';
     }
 
     if (nextType === 'url') {
-      form.cwd = ''
-      form.argsTemplate = ''
-      form.argsSpec = null
-      form.argsMode = 'legacy'
+      form.cwd = '';
+      form.argsTemplate = '';
+      form.argsSpec = null;
+      form.argsMode = 'legacy';
     }
-  },
-)
+  }
+);
 
 function closeDialog(): void {
-  emit('update:visible', false)
-  resetValidationState()
+  emit('update:visible', false);
+  resetValidationState();
 }
 
 function browseEditToolPath(): void {
   emit('pickToolPath', {
     defaultPath: form.path || form.cwd || undefined,
     toolType: form.type,
-  })
+  });
 }
 
 function browseEditToolRuntime(): void {
   emit('pickToolRuntime', {
     defaultPath: form.runtimePath || form.cwd || form.path || undefined,
     toolType: form.type,
-  })
+  });
 }
 
 function saveEdit(): void {
-  submitAttempted.value = true
-  markTouched('id')
-  markTouched('name')
-  markTouched('path')
-  markTouched('runtimePath')
+  submitAttempted.value = true;
+  markTouched('id');
+  markTouched('name');
+  markTouched('path');
+  markTouched('runtimePath');
 
   if (!/^[a-zA-Z0-9._-]+$/.test(form.id.trim())) {
     notify.warning(t('tools.validationIdFormat'), {
       groupKey: 'tools.edit.validation',
       mergeMode: 'replace',
-    })
-    return
+    });
+    return;
   }
 
   if (!form.name.trim()) {
     notify.warning(t('tools.validationName'), {
       groupKey: 'tools.edit.validation',
       mergeMode: 'replace',
-    })
-    return
+    });
+    return;
   }
 
   if (!form.path.trim()) {
     notify.warning(t('tools.validationPath'), {
       groupKey: 'tools.edit.validation',
       mergeMode: 'replace',
-    })
-    return
+    });
+    return;
   }
 
   if (isUrlTool.value && validationErrors.value.path) {
     notify.warning(validationErrors.value.path, {
       groupKey: 'tools.edit.validation',
       mergeMode: 'replace',
-    })
-    return
+    });
+    return;
   }
 
-  emit('save', createPayload())
-  closeDialog()
+  emit('save', createPayload());
+  closeDialog();
 }
 </script>
 
 <template>
   <teleport to="body">
     <UiOverlay v-if="visible" @click.self="closeDialog">
-      <UiPanel class="max-h-[calc(100vh-3rem)] w-[min(720px,calc(100vw-2rem))] overflow-hidden bg-sidebar shadow-dialog">
+      <UiPanel
+        class="max-h-[calc(100vh-3rem)] w-[min(720px,calc(100vw-2rem))] overflow-hidden bg-sidebar shadow-dialog"
+      >
         <div class="flex items-center justify-between border-b border-border px-4 py-3">
           <h3 class="text-sm font-semibold text-foreground">{{ t('tools.editDialog') }}</h3>
           <UiButton variant="ghost" size="sm" @click="closeDialog">x</UiButton>
         </div>
 
         <div class="grid max-h-[calc(100vh-11rem)] gap-4 overflow-auto p-4 xl:grid-cols-2">
-          <div v-if="invalidToolSummary" class="xl:col-span-2 rounded-field border border-warning/40 bg-warning-soft p-3">
-            <strong class="block text-xs font-semibold text-warning">{{ t('tools.invalidPath') }}</strong>
-            <span class="mt-1 block text-xs leading-5 text-foreground">{{ invalidToolSummary }}</span>
+          <div
+            v-if="invalidToolSummary"
+            class="xl:col-span-2 rounded-field border border-warning/40 bg-warning-soft p-3"
+          >
+            <strong class="block text-xs font-semibold text-warning">{{
+              t('tools.invalidPath')
+            }}</strong>
+            <span class="mt-1 block text-xs leading-5 text-foreground">{{
+              invalidToolSummary
+            }}</span>
           </div>
 
           <UiField
@@ -216,7 +223,11 @@ function saveEdit(): void {
             :hint="shouldShowError('name') ? undefined : t('tools.nameInlineHint')"
             :error="shouldShowError('name') ? validationErrors.name : ''"
           >
-            <UiInput v-model="form.name" :invalid="shouldShowError('name')" @blur="markTouched('name')" />
+            <UiInput
+              v-model="form.name"
+              :invalid="shouldShowError('name')"
+              @blur="markTouched('name')"
+            />
           </UiField>
 
           <UiField :label="t('tools.type')">
@@ -253,7 +264,11 @@ function saveEdit(): void {
               :error="shouldShowError('path') ? validationErrors.path : ''"
               :hint="pathHint"
             >
-              <UiInput v-model="form.path" :invalid="shouldShowError('path')" @blur="markTouched('path')" />
+              <UiInput
+                v-model="form.path"
+                :invalid="shouldShowError('path')"
+                @blur="markTouched('path')"
+              />
             </UiField>
           </div>
 
@@ -294,7 +309,9 @@ function saveEdit(): void {
 
         <div class="flex justify-end gap-2 border-t border-border px-4 py-3">
           <UiButton @click="closeDialog">{{ t('tools.cancel') }}</UiButton>
-          <UiButton variant="primary" :disabled="updating" @click="saveEdit">{{ t('tools.save') }}</UiButton>
+          <UiButton variant="primary" :disabled="updating" @click="saveEdit">{{
+            t('tools.save')
+          }}</UiButton>
         </div>
       </UiPanel>
     </UiOverlay>

@@ -1,31 +1,31 @@
 <script setup lang="ts">
-import type { TerminalTab } from './types'
+import type { TerminalTab } from './types';
 
 defineProps<{
-  terminalsCount: number
-  terminalTabs: TerminalTab[]
-  activeTerminalId: string
-  primaryTerminalId: string
-  commandTerminalId: string
-  commandTargetLabel: string
-  hasTerminalSessions: boolean
-  sessionSummary: string
-  splitEnabled: boolean
-  showToolbar: boolean
-  t: (key: string) => string
-}>()
+  terminalsCount: number;
+  terminalTabs: TerminalTab[];
+  activeTerminalId: string;
+  primaryTerminalId: string;
+  commandTerminalId: string;
+  commandTargetLabel: string;
+  hasTerminalSessions: boolean;
+  sessionSummary: string;
+  splitEnabled: boolean;
+  showToolbar: boolean;
+  t: (key: string) => string;
+}>();
 
 const emit = defineEmits<{
-  (e: 'select-tab', terminalId: string): void
-  (e: 'open-tab-context-menu', event: MouseEvent, terminalId: string): void
-  (e: 'stop-terminal', terminalId: string): void
-  (e: 'toggle-toolbar'): void
-  (e: 'toggle-split'): void
-  (e: 'create-terminal'): void
-  (e: 'clear-output'): void
-  (e: 'stop-active-terminal'): void
-  (e: 'stop-all-terminals'): void
-}>()
+  (e: 'select-tab', terminalId: string): void;
+  (e: 'open-tab-context-menu', event: MouseEvent, terminalId: string): void;
+  (e: 'stop-terminal', terminalId: string): void;
+  (e: 'toggle-toolbar'): void;
+  (e: 'toggle-split'): void;
+  (e: 'create-terminal'): void;
+  (e: 'clear-output'): void;
+  (e: 'stop-active-terminal'): void;
+  (e: 'stop-all-terminals'): void;
+}>();
 </script>
 
 <template>
@@ -61,7 +61,9 @@ const emit = defineEmits<{
         </button>
       </div>
 
-      <span v-if="terminalTabs.length === 0" class="terminal-empty">{{ t('terminal.noSessions') }}</span>
+      <span v-if="terminalTabs.length === 0" class="terminal-empty">{{
+        t('terminal.noSessions')
+      }}</span>
     </div>
 
     <div class="toolbar-actions">
@@ -70,7 +72,12 @@ const emit = defineEmits<{
       <button class="toolbar-action" type="button" @click="emit('toggle-toolbar')">
         {{ showToolbar ? t('terminal.hideProfile') : t('terminal.newProfile') }}
       </button>
-      <button class="toolbar-action" type="button" :disabled="!primaryTerminalId" @click="emit('toggle-split')">
+      <button
+        class="toolbar-action"
+        type="button"
+        :disabled="!primaryTerminalId"
+        @click="emit('toggle-split')"
+      >
         {{ splitEnabled ? t('terminal.unsplit') : t('terminal.split') }}
       </button>
       <button
@@ -82,9 +89,28 @@ const emit = defineEmits<{
       >
         +
       </button>
-      <button class="toolbar-action" type="button" :disabled="!commandTerminalId" @click="emit('clear-output')">{{ t('terminal.clear') }}</button>
-      <button class="toolbar-action danger" type="button" :disabled="!commandTerminalId" @click="emit('stop-active-terminal')">{{ t('terminal.kill') }}</button>
-      <button v-if="terminalsCount > 1" class="toolbar-action danger" type="button" @click="emit('stop-all-terminals')">
+      <button
+        class="toolbar-action"
+        type="button"
+        :disabled="!commandTerminalId"
+        @click="emit('clear-output')"
+      >
+        {{ t('terminal.clear') }}
+      </button>
+      <button
+        class="toolbar-action danger"
+        type="button"
+        :disabled="!commandTerminalId"
+        @click="emit('stop-active-terminal')"
+      >
+        {{ t('terminal.kill') }}
+      </button>
+      <button
+        v-if="terminalsCount > 1"
+        class="toolbar-action danger"
+        type="button"
+        @click="emit('stop-all-terminals')"
+      >
         {{ t('terminal.killAll') }}
       </button>
     </div>

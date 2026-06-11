@@ -1,22 +1,22 @@
 <script setup lang="ts">
-import type { TerminalTab } from './types'
+import type { TerminalTab } from './types';
 
 defineProps<{
-  splitEnabled: boolean
-  splitStatusText: string
-  commandTerminalId: string
-  primaryTerminalId: string
-  resolvedSecondaryTerminalId: string
-  secondaryTerminalId: string
-  splitCandidates: TerminalTab[]
-  getLabel: (terminalId: string) => string
-  t: (key: string) => string
-}>()
+  splitEnabled: boolean;
+  splitStatusText: string;
+  commandTerminalId: string;
+  primaryTerminalId: string;
+  resolvedSecondaryTerminalId: string;
+  secondaryTerminalId: string;
+  splitCandidates: TerminalTab[];
+  getLabel: (terminalId: string) => string;
+  t: (key: string) => string;
+}>();
 
 const emit = defineEmits<{
-  (e: 'focus-terminal', terminalId: string): void
-  (e: 'change-secondary-terminal', event: Event): void
-}>()
+  (e: 'focus-terminal', terminalId: string): void;
+  (e: 'change-secondary-terminal', event: Event): void;
+}>();
 </script>
 
 <template>
@@ -44,8 +44,15 @@ const emit = defineEmits<{
 
     <label v-if="splitCandidates.length > 0" class="split-selector">
       <span>{{ t('terminal.split') }}</span>
-      <select :value="resolvedSecondaryTerminalId || secondaryTerminalId" @change="emit('change-secondary-terminal', $event)">
-        <option v-for="terminal in splitCandidates" :key="terminal.terminalId" :value="terminal.terminalId">
+      <select
+        :value="resolvedSecondaryTerminalId || secondaryTerminalId"
+        @change="emit('change-secondary-terminal', $event)"
+      >
+        <option
+          v-for="terminal in splitCandidates"
+          :key="terminal.terminalId"
+          :value="terminal.terminalId"
+        >
           {{ terminal.label }}
         </option>
       </select>

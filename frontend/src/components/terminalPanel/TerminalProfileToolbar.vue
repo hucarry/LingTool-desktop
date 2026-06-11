@@ -1,19 +1,19 @@
 <script setup lang="ts">
-const shellInput = defineModel<string>('shellInput', { required: true })
-const cwdInput = defineModel<string>('cwdInput', { required: true })
+const shellInput = defineModel<string>('shellInput', { required: true });
+const cwdInput = defineModel<string>('cwdInput', { required: true });
 
 defineProps<{
-  visible: boolean
-  hasTerminalSessions: boolean
-  t: (key: string) => string
-}>()
+  visible: boolean;
+  hasTerminalSessions: boolean;
+  t: (key: string) => string;
+}>();
 
 const emit = defineEmits<{
-  (e: 'create-terminal'): void
-  (e: 'use-current-shell'): void
-  (e: 'use-current-cwd'): void
-  (e: 'clear-profile-inputs'): void
-}>()
+  (e: 'create-terminal'): void;
+  (e: 'use-current-shell'): void;
+  (e: 'use-current-cwd'): void;
+  (e: 'clear-profile-inputs'): void;
+}>();
 </script>
 
 <template>
@@ -33,9 +33,15 @@ const emit = defineEmits<{
     </button>
 
     <div v-if="hasTerminalSessions" class="profile-shortcuts">
-      <button class="profile-shortcut" type="button" @click="emit('use-current-shell')">Shell &lt;- current</button>
-      <button class="profile-shortcut" type="button" @click="emit('use-current-cwd')">CWD &lt;- current</button>
-      <button class="profile-shortcut" type="button" @click="emit('clear-profile-inputs')">Clear</button>
+      <button class="profile-shortcut" type="button" @click="emit('use-current-shell')">
+        Shell &lt;- current
+      </button>
+      <button class="profile-shortcut" type="button" @click="emit('use-current-cwd')">
+        CWD &lt;- current
+      </button>
+      <button class="profile-shortcut" type="button" @click="emit('clear-profile-inputs')">
+        Clear
+      </button>
     </div>
   </div>
 </template>

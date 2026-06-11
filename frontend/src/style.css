@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
@@ -44,8 +44,8 @@
 }
 
 :root {
-  --font-ui: "Segoe UI", "Microsoft YaHei", sans-serif;
-  --font-mono-stack: Consolas, "Courier New", monospace;
+  --font-ui: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  --font-mono-stack: Consolas, 'Courier New', monospace;
 
   --surface-workbench: #1e1e1e;
   --surface-activitybar: #333333;
@@ -103,7 +103,7 @@
   --terminal-bright-white: #e5e5e5;
 }
 
-html[data-theme="light"] {
+html[data-theme='light'] {
   --surface-workbench: #f5f7fb;
   --surface-activitybar: #e2e8f2;
   --surface-sidebar: #eef2f8;
@@ -169,7 +169,7 @@ html[data-theme="light"] {
     color-scheme: dark;
   }
 
-  html[data-theme="light"] {
+  html[data-theme='light'] {
     color-scheme: light;
   }
 

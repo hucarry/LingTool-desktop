@@ -1,20 +1,20 @@
 <script setup lang="ts">
 interface MenuItem {
-  path: '/python' | '/tools' | '/tools/new' | '/settings' | '/ai-settings'
-  title: string
+  path: '/python' | '/tools' | '/tools/new' | '/settings' | '/ai-settings';
+  title: string;
 }
 
 defineProps<{
-  items: MenuItem[]
-  activePath: MenuItem['path']
-  width: number
-  overlay?: boolean
-}>()
+  items: MenuItem[];
+  activePath: MenuItem['path'];
+  width: number;
+  overlay?: boolean;
+}>();
 
 const emit = defineEmits<{
-  (e: 'navigate', path: MenuItem['path']): void
-  (e: 'close'): void
-}>()
+  (e: 'navigate', path: MenuItem['path']): void;
+  (e: 'close'): void;
+}>();
 </script>
 
 <template>
@@ -26,7 +26,9 @@ const emit = defineEmits<{
     ]"
     :style="{ width: `${width}px` }"
   >
-    <header class="flex h-[35px] items-center justify-between border-b border-border px-3 text-[11px] tracking-[0.08em] text-muted">
+    <header
+      class="flex h-[35px] items-center justify-between border-b border-border px-3 text-[11px] tracking-[0.08em] text-muted"
+    >
       <span>EXPLORER</span>
       <button
         v-if="overlay"

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 defineProps<{
-  label?: string
-  hint?: string
-  error?: string
-}>()
+  label?: string;
+  hint?: string;
+  error?: string;
+}>();
 </script>
 
 <template>

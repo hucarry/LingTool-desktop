@@ -1,38 +1,38 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { storeToRefs } from 'pinia'
-import { Terminal } from '@xterm/xterm'
-import { FitAddon } from '@xterm/addon-fit'
-import '@xterm/xterm/css/xterm.css'
-import { useSettingsStore } from '../stores/settings'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { storeToRefs } from 'pinia';
+import { Terminal } from '@xterm/xterm';
+import { FitAddon } from '@xterm/addon-fit';
+import '@xterm/xterm/css/xterm.css';
+import { useSettingsStore } from '../stores/settings';
 
 const props = defineProps<{
-  terminalId: string
-  outputs: string[]
-}>()
+  terminalId: string;
+  outputs: string[];
+}>();
 
 const emit = defineEmits<{
-  (e: 'input', payload: { terminalId: string; data: string }): void
-  (e: 'resize', payload: { terminalId: string; cols: number; rows: number }): void
-  (e: 'focus', terminalId: string): void
-}>()
+  (e: 'input', payload: { terminalId: string; data: string }): void;
+  (e: 'resize', payload: { terminalId: string; cols: number; rows: number }): void;
+  (e: 'focus', terminalId: string): void;
+}>();
 
-const hostRef = ref<HTMLElement>()
-const renderedChunks = ref(0)
-const settingsStore = useSettingsStore()
-const { theme } = storeToRefs(settingsStore)
+const hostRef = ref<HTMLElement>();
+const renderedChunks = ref(0);
+const settingsStore = useSettingsStore();
+const { theme } = storeToRefs(settingsStore);
 
-let term: Terminal | null = null
-let fitAddon: FitAddon | null = null
-let resizeObserver: ResizeObserver | null = null
+let term: Terminal | null = null;
+let fitAddon: FitAddon | null = null;
+let resizeObserver: ResizeObserver | null = null;
 
 function readThemeVar(name: string, fallback: string): string {
   if (typeof document === 'undefined') {
-    return fallback
+    return fallback;
   }
 
-  const value = window.getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-  return value || fallback
+  const value = window.getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return value || fallback;
 }
 
 function resolveTerminalTheme() {
@@ -57,15 +57,15 @@ function resolveTerminalTheme() {
     brightMagenta: readThemeVar('--terminal-bright-magenta', '#d670d6'),
     brightCyan: readThemeVar('--terminal-bright-cyan', '#29b8db'),
     brightWhite: readThemeVar('--terminal-bright-white', '#e5e5e5'),
-  }
+  };
 }
 
 function applyTerminalTheme(): void {
   if (!term) {
-    return
+    return;
   }
 
-  term.options.theme = resolveTerminalTheme()
+  term.options.theme = resolveTerminalTheme();
 }
 
 function setupTerminal(): void {
@@ -77,131 +77,131 @@ function setupTerminal(): void {
     lineHeight: 1.25,
     scrollback: 10000,
     theme: resolveTerminalTheme(),
-  })
+  });
 
-  fitAddon = new FitAddon()
-  term.loadAddon(fitAddon)
+  fitAddon = new FitAddon();
+  term.loadAddon(fitAddon);
 
   if (hostRef.value) {
-    term.open(hostRef.value)
-    fitAddon.fit()
+    term.open(hostRef.value);
+    fitAddon.fit();
   }
 
   term.onData((data) => {
     if (!props.terminalId) {
-      return
+      return;
     }
 
     emit('input', {
       terminalId: props.terminalId,
       data,
-    })
-  })
+    });
+  });
 
   term.onResize(({ cols, rows }) => {
     if (!props.terminalId || cols <= 0 || rows <= 0) {
-      return
+      return;
     }
 
     emit('resize', {
       terminalId: props.terminalId,
       cols,
       rows,
-    })
-  })
+    });
+  });
 
   if (hostRef.value) {
     resizeObserver = new ResizeObserver(() => {
-      fitTerminal()
-    })
-    resizeObserver.observe(hostRef.value)
+      fitTerminal();
+    });
+    resizeObserver.observe(hostRef.value);
   }
 }
 
 function teardownTerminal(): void {
-  resizeObserver?.disconnect()
-  resizeObserver = null
-  term?.dispose()
-  term = null
-  fitAddon?.dispose()
-  fitAddon = null
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  term?.dispose();
+  term = null;
+  fitAddon?.dispose();
+  fitAddon = null;
 }
 
 function fitTerminal(): void {
-  fitAddon?.fit()
+  fitAddon?.fit();
 }
 
 function redrawAll(): void {
   if (!term) {
-    return
+    return;
   }
 
-  term.reset()
-  renderedChunks.value = 0
-  writeNewChunks()
+  term.reset();
+  renderedChunks.value = 0;
+  writeNewChunks();
 }
 
 function writeNewChunks(): void {
   if (!term) {
-    return
+    return;
   }
 
   if (props.outputs.length < renderedChunks.value) {
-    renderedChunks.value = 0
-    term.reset()
+    renderedChunks.value = 0;
+    term.reset();
   }
 
   for (let index = renderedChunks.value; index < props.outputs.length; index += 1) {
-    const chunk = props.outputs[index]
+    const chunk = props.outputs[index];
     if (typeof chunk === 'string') {
-      term.write(chunk)
+      term.write(chunk);
     }
   }
 
-  renderedChunks.value = props.outputs.length
+  renderedChunks.value = props.outputs.length;
 }
 
 function onFocus(): void {
   if (!props.terminalId) {
-    return
+    return;
   }
 
-  emit('focus', props.terminalId)
+  emit('focus', props.terminalId);
 }
 
 onMounted(async () => {
-  setupTerminal()
-  await nextTick()
-  redrawAll()
-  fitTerminal()
-  window.addEventListener('resize', fitTerminal)
-})
+  setupTerminal();
+  await nextTick();
+  redrawAll();
+  fitTerminal();
+  window.addEventListener('resize', fitTerminal);
+});
 
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', fitTerminal)
-  teardownTerminal()
-})
+  window.removeEventListener('resize', fitTerminal);
+  teardownTerminal();
+});
 
 watch(
   () => props.terminalId,
   async () => {
-    await nextTick()
-    redrawAll()
-    fitTerminal()
-  },
-)
+    await nextTick();
+    redrawAll();
+    fitTerminal();
+  }
+);
 
 watch(
   () => props.outputs.length,
   () => {
-    writeNewChunks()
-  },
-)
+    writeNewChunks();
+  }
+);
 
 watch(theme, async () => {
-  await nextTick()
-  applyTerminalTheme()
-})
+  await nextTick();
+  applyTerminalTheme();
+});
 </script>
 
 <template>

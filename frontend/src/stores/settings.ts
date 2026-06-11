@@ -1,174 +1,176 @@
-import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { defineStore } from 'pinia';
+import { computed, ref, watch } from 'vue';
 
-import { bridge } from '../services/bridge'
+import { bridge } from '../services/bridge';
 
-export type Theme = 'dark' | 'light'
-export type AppLocale = 'zh-CN' | 'en-US'
+export type Theme = 'dark' | 'light';
+export type AppLocale = 'zh-CN' | 'en-US';
 
-const THEME_KEY = 'toolhub.theme'
-const LOCALE_KEY = 'toolhub.locale'
-const PYTHON_PATH_KEY = 'toolhub.defaultPythonPath'
-const NODE_PATH_KEY = 'toolhub.defaultNodePath'
+const THEME_KEY = 'toolhub.theme';
+const LOCALE_KEY = 'toolhub.locale';
+const PYTHON_PATH_KEY = 'toolhub.defaultPythonPath';
+const NODE_PATH_KEY = 'toolhub.defaultNodePath';
 
 function loadTheme(): Theme {
   if (typeof window === 'undefined') {
-    return 'dark'
+    return 'dark';
   }
 
   try {
-    const saved = window.localStorage.getItem(THEME_KEY)
-    return saved === 'light' ? 'light' : 'dark'
+    const saved = window.localStorage.getItem(THEME_KEY);
+    return saved === 'light' ? 'light' : 'dark';
   } catch {
-    return 'dark'
+    return 'dark';
   }
 }
 
 function loadLocale(): AppLocale {
   if (typeof window === 'undefined') {
-    return 'zh-CN'
+    return 'zh-CN';
   }
 
   try {
-    const saved = window.localStorage.getItem(LOCALE_KEY)
-    return saved === 'en-US' ? 'en-US' : 'zh-CN'
+    const saved = window.localStorage.getItem(LOCALE_KEY);
+    return saved === 'en-US' ? 'en-US' : 'zh-CN';
   } catch {
-    return 'zh-CN'
+    return 'zh-CN';
   }
 }
 
 function loadStoredPythonPath(): string {
   if (typeof window === 'undefined') {
-    return ''
+    return '';
   }
 
   try {
-    return window.localStorage.getItem(PYTHON_PATH_KEY) ?? ''
+    return window.localStorage.getItem(PYTHON_PATH_KEY) ?? '';
   } catch {
-    return ''
+    return '';
   }
 }
 
 function loadNodePath(): string {
   if (typeof window === 'undefined') {
-    return ''
+    return '';
   }
 
   try {
-    return window.localStorage.getItem(NODE_PATH_KEY) ?? ''
+    return window.localStorage.getItem(NODE_PATH_KEY) ?? '';
   } catch {
-    return ''
+    return '';
   }
 }
 
 function applyTheme(theme: Theme): void {
   if (typeof document === 'undefined') {
-    return
+    return;
   }
 
-  document.documentElement.dataset.theme = theme
+  document.documentElement.dataset.theme = theme;
 }
 
 export const useSettingsStore = defineStore('settings', () => {
-  const theme = ref<Theme>(loadTheme())
-  const locale = ref<AppLocale>(loadLocale())
-  const storedDefaultPythonPath = ref(loadStoredPythonPath())
-  const appDefaultPythonPath = ref('')
-  const appRootPath = ref('')
-  const desktopPath = ref('')
-  const diagnosticsExporting = ref(false)
-  const lastDiagnosticBundlePath = ref('')
-  const defaultPythonPath = computed(() => storedDefaultPythonPath.value || appDefaultPythonPath.value)
-  const defaultNodePath = ref(loadNodePath())
+  const theme = ref<Theme>(loadTheme());
+  const locale = ref<AppLocale>(loadLocale());
+  const storedDefaultPythonPath = ref(loadStoredPythonPath());
+  const appDefaultPythonPath = ref('');
+  const appRootPath = ref('');
+  const desktopPath = ref('');
+  const diagnosticsExporting = ref(false);
+  const lastDiagnosticBundlePath = ref('');
+  const defaultPythonPath = computed(
+    () => storedDefaultPythonPath.value || appDefaultPythonPath.value
+  );
+  const defaultNodePath = ref(loadNodePath());
 
   watch(
     theme,
     (nextTheme) => {
-      applyTheme(nextTheme)
+      applyTheme(nextTheme);
 
       if (typeof window === 'undefined') {
-        return
+        return;
       }
 
       try {
-        window.localStorage.setItem(THEME_KEY, nextTheme)
+        window.localStorage.setItem(THEME_KEY, nextTheme);
       } catch {
         // ignore
       }
     },
-    { immediate: true },
-  )
+    { immediate: true }
+  );
 
   watch(locale, (nextLocale) => {
     if (typeof window === 'undefined') {
-      return
+      return;
     }
 
     try {
-      window.localStorage.setItem(LOCALE_KEY, nextLocale)
+      window.localStorage.setItem(LOCALE_KEY, nextLocale);
     } catch {
       // ignore
     }
-  })
+  });
 
   watch(storedDefaultPythonPath, (nextPath) => {
     if (typeof window === 'undefined') {
-      return
+      return;
     }
 
     try {
-      window.localStorage.setItem(PYTHON_PATH_KEY, nextPath)
+      window.localStorage.setItem(PYTHON_PATH_KEY, nextPath);
     } catch {
       // ignore
     }
-  })
+  });
 
   watch(defaultNodePath, (nextPath) => {
     if (typeof window === 'undefined') {
-      return
+      return;
     }
 
     try {
-      window.localStorage.setItem(NODE_PATH_KEY, nextPath)
+      window.localStorage.setItem(NODE_PATH_KEY, nextPath);
     } catch {
       // ignore
     }
-  })
+  });
 
   function setTheme(nextTheme: Theme): void {
-    theme.value = nextTheme
+    theme.value = nextTheme;
   }
 
   function setLocale(nextLocale: AppLocale): void {
-    locale.value = nextLocale
+    locale.value = nextLocale;
   }
 
   function setDefaultPythonPath(path: string): void {
-    storedDefaultPythonPath.value = path.trim()
+    storedDefaultPythonPath.value = path.trim();
   }
 
   function clearDefaultPythonPath(): void {
-    storedDefaultPythonPath.value = ''
+    storedDefaultPythonPath.value = '';
   }
 
   function setAppDefaultPythonPath(path?: string): void {
-    appDefaultPythonPath.value = path?.trim() ?? ''
+    appDefaultPythonPath.value = path?.trim() ?? '';
   }
 
   function setAppRootPath(path?: string): void {
-    appRootPath.value = path?.trim() ?? ''
+    appRootPath.value = path?.trim() ?? '';
   }
 
   function setDesktopPath(path?: string): void {
-    desktopPath.value = path?.trim() ?? ''
+    desktopPath.value = path?.trim() ?? '';
   }
 
   function setDefaultNodePath(path: string): void {
-    defaultNodePath.value = path.trim()
+    defaultNodePath.value = path.trim();
   }
 
   function clearDefaultNodePath(): void {
-    defaultNodePath.value = ''
+    defaultNodePath.value = '';
   }
 
   function pickDefaultPython(): void {
@@ -176,7 +178,7 @@ export const useSettingsStore = defineStore('settings', () => {
       type: 'browsePython',
       defaultPath: defaultPythonPath.value || undefined,
       purpose: 'settingsDefaultPython',
-    })
+    });
   }
 
   function pickDefaultNode(): void {
@@ -185,23 +187,23 @@ export const useSettingsStore = defineStore('settings', () => {
       defaultPath: defaultNodePath.value || undefined,
       filter: 'exe,cmd,bat',
       purpose: 'settingsDefaultNode',
-    })
+    });
   }
 
   function exportDiagnosticBundle(): void {
-    diagnosticsExporting.value = true
+    diagnosticsExporting.value = true;
     bridge.send({
       type: 'exportDiagnosticBundle',
-    })
+    });
   }
 
   function completeDiagnosticExport(bundlePath?: string): void {
-    diagnosticsExporting.value = false
-    lastDiagnosticBundlePath.value = bundlePath?.trim() ?? ''
+    diagnosticsExporting.value = false;
+    lastDiagnosticBundlePath.value = bundlePath?.trim() ?? '';
   }
 
   function failDiagnosticExport(): void {
-    diagnosticsExporting.value = false
+    diagnosticsExporting.value = false;
   }
 
   return {
@@ -228,5 +230,5 @@ export const useSettingsStore = defineStore('settings', () => {
     exportDiagnosticBundle,
     completeDiagnosticExport,
     failDiagnosticExport,
-  }
-})
+  };
+});

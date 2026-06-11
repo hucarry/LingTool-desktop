@@ -1,12 +1,12 @@
 <script setup lang="ts">
 const props = defineProps<{
-  modelValue?: string | number
-  invalid?: boolean
-}>()
+  modelValue?: string | number;
+  invalid?: boolean;
+}>();
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: string): void
-}>()
+  (e: 'update:modelValue', value: string): void;
+}>();
 </script>
 
 <template>

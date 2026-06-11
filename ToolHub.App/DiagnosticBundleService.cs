@@ -7,13 +7,13 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ToolHub.App;
 
-internal sealed class DiagnosticBundleService
+internal sealed class DiagnosticBundleService : IDiagnosticBundleService
 {
     private readonly string _appRoot;
     private readonly string _toolsFilePath;
     private readonly ILogger<DiagnosticBundleService> _logger;
 
-    internal DiagnosticBundleService(
+    public DiagnosticBundleService(
         string appRoot,
         string toolsFilePath,
         ILogger<DiagnosticBundleService>? logger = null)
@@ -23,7 +23,7 @@ internal sealed class DiagnosticBundleService
         _logger = logger ?? NullLogger<DiagnosticBundleService>.Instance;
     }
 
-    internal DiagnosticBundleResult Export(string? outputDirectory = null)
+    public DiagnosticBundleResult Export(string? outputDirectory = null)
     {
         var targetDirectory = ResolveOutputDirectory(outputDirectory);
         Directory.CreateDirectory(targetDirectory);
