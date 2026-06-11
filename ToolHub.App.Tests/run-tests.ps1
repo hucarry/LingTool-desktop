@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $appBin = Join-Path $repoRoot 'ToolHub.App\bin\Debug\net8.0'
 $runtimeConfig = Join-Path $appBin 'ToolHub.App.runtimeconfig.json'
-$sourcePath = Join-Path $PSScriptRoot 'HostRegressionTests.cs'
+$sourceFiles = Get-ChildItem $PSScriptRoot -Filter HostRegressionTests*.cs | ForEach-Object { $_.FullName }
 $globalUsingsPath = Join-Path $PSScriptRoot 'ToolHub.GlobalUsings.cs'
 $outputPath = Join-Path $appBin 'ToolHub.App.SourceTests.dll'
 $outputRuntimeConfig = Join-Path $appBin 'ToolHub.App.SourceTests.runtimeconfig.json'
@@ -62,6 +62,11 @@ $appSourceFiles = Get-ChildItem (Join-Path $repoRoot 'ToolHub.App') -Recurse -Fi
     Sort-Object FullName |
     Select-Object -ExpandProperty FullName
 
+# Scan and reference all dlls in the app bin directory (except the main app itself and tests)
+$extraReferences = Get-ChildItem $appBin -Filter *.dll |
+    Where-Object { $_.Name -notin @('ToolHub.App.dll', 'ToolHub.App.Tests.dll', 'ToolHub.App.SourceTests.dll') } |
+    ForEach-Object { "-r:$($_.FullName)" }
+
 $referenceArgs = Get-ChildItem $refNet8Path -Filter *.dll | ForEach-Object { "-r:$($_.FullName)" }
 $compileArgs = @(
     $cscPath,
@@ -72,13 +77,10 @@ $compileArgs = @(
     '/define:HOST_REGRESSION_CONSOLE',
     '/main:HostRegressionTests',
     "/out:$outputPath",
-    "-r:$codePagesPath",
-    "-r:$photinoPath",
-    "-r:$ptyPath"
-) + $referenceArgs + $appSourceFiles + @(
-    $globalUsingsPath,
-    $sourcePath
-)
+    "-r:$codePagesPath"
+) + $extraReferences + $referenceArgs + $appSourceFiles + @(
+    $globalUsingsPath
+) + $sourceFiles
 
 & dotnet @compileArgs
 if ($LASTEXITCODE -ne 0) {

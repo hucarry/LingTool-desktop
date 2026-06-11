@@ -9,78 +9,45 @@ import { useAiSettingsStore } from '../stores/aiSettings'
 
 const { t } = useI18n()
 const aiSettingsStore = useAiSettingsStore()
-const { isCloudModelEnabled, apiBase, apiKey, model, savedApiBases } = storeToRefs(aiSettingsStore)
+const {
+  isCloudModelEnabled,
+  apiBase,
+  apiKey,
+  hasApiKey,
+  model,
+  savedApiBases,
+  isTesting,
+  testResult,
+  isTestingModel,
+  testModelMessage,
+} = storeToRefs(aiSettingsStore)
+
+const activeCategoryTab = vueRef('全部')
+const searchQuery = vueRef('')
 
 function saveCurrentApiBase() {
-  const url = apiBase.value.trim()
+  const url = apiBase.value.trim().replace(/\/+$/, '')
   if (url && !savedApiBases.value.includes(url)) {
     savedApiBases.value.push(url)
   }
 }
 
 function removeApiBase(urlToRemove: string) {
-  savedApiBases.value = savedApiBases.value.filter(u => u !== urlToRemove)
+  savedApiBases.value = savedApiBases.value.filter((u) => u !== urlToRemove)
 }
-
-const isTesting = vueRef(false)
-const testResult = vueRef<{ success: boolean; message: string; models: string[] } | null>(null)
-const activeCategoryTab = vueRef('全部')
-const searchQuery = vueRef('')
-
-const isTestingModel = vueRef(false)
-const testModelMessage = vueRef<{ success: boolean; text: string } | null>(null)
 
 async function copyToClipboard(text: string) {
   try {
     await navigator.clipboard.writeText(text)
     if (testResult.value) {
-      testResult.value.message = `📋 已成功复制模型名至剪贴板：${text}`
+      testResult.value.message = `已成功复制模型名至剪贴板：${text}`
     }
-  } catch (err) { }
+  } catch {
+  }
 }
 
-async function testSpecificModel() {
-  if (!apiBase.value || !model.value) return
-  isTestingModel.value = true
-  testModelMessage.value = null
-  try {
-    const baseUrl = apiBase.value.trim().replace(/\/+$/, '')
-    const payload = {
-      model: model.value.trim(),
-      messages: [{ role: 'user', content: '这是一条连接连通性测试消息，如果收到请只回复：OK' }],
-      max_tokens: 20
-    }
-    
-    const res = await fetch(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(apiKey.value.trim() ? { 'Authorization': `Bearer ${apiKey.value.trim()}` } : {})
-      },
-      body: JSON.stringify(payload)
-    })
-    
-    if (!res.ok) {
-      let errStr = res.statusText
-      try { 
-        const j = await res.json()
-        if (j.error) errStr = j.error.message || j.error 
-      } catch(e) {}
-      throw new Error(`HTTP ${res.status}: ${errStr}`)
-    }
-    
-    const data = await res.json()
-    if (data.choices && data.choices[0] && data.choices[0].message) {
-      const txt = data.choices[0].message.content || '[无正文]'
-      testModelMessage.value = { success: true, text: `✅ 测试通过！成功调用此模型。它的回答片段: "${txt.slice(0, 30)}..."` }
-    } else {
-      throw new Error('未收到标准的大语言模型格式回复。')
-    }
-  } catch (e: any) {
-    testModelMessage.value = { success: false, text: `❌ 调用该模型失败: ${e.message}` }
-  } finally {
-    isTestingModel.value = false
-  }
+function testSpecificModel() {
+  aiSettingsStore.testSpecificModel()
 }
 
 const DOMESTIC_VENDORS = ['deepseek', 'moonshot', 'zhipu', 'glm', 'qwen', 'alibaba', 'tencent', 'hunyuan', 'baichuan', 'yi', '01-ai', 'stepfun', 'sensevoice', 'sensenova', 'fnlp', 'inclusionai', 'netease', 'zai-org', 'internlm']
@@ -137,37 +104,8 @@ const modelGroups = computed(() => {
   return groups
 })
 
-async function testConnection() {
-  if (!apiBase.value) return
-  isTesting.value = true
-  testResult.value = null
-  try {
-    const baseUrl = apiBase.value.trim().replace(/\/+$/, '')
-    const res = await fetch(`${baseUrl}/models`, {
-      headers: apiKey.value.trim() ? {
-        'Authorization': `Bearer ${apiKey.value.trim()}`
-      } : undefined
-    })
-    
-    if (!res.ok) {
-      if (res.status === 401) throw new Error('401 认证失败 (API 密钥错误)')
-      if (res.status === 404) throw new Error('404 找不到接口路径 (检查 API 基础地址)')
-      const errText = await res.text().catch(() => '')
-      throw new Error(`HTTP ${res.status}: ${res.statusText} ${errText}`.trim())
-    }
-    
-    const data = await res.json()
-    if (data.data && Array.isArray(data.data)) {
-       const models = data.data.map((m: any) => m.id).sort()
-       testResult.value = { success: true, message: `✅ 连接成功！共找到 ${models.length} 个可用模型。`, models }
-    } else {
-       throw new Error('响应格式不正确，缺少 OpenAI 标准的 data 模型字段数组。')
-    }
-  } catch (e: any) {
-    testResult.value = { success: false, message: `❌ 连接测试失败: ${e.message}`, models: [] }
-  } finally {
-    isTesting.value = false
-  }
+function testConnection() {
+  aiSettingsStore.testConnection()
 }
 </script>
 
@@ -237,6 +175,9 @@ async function testConnection() {
         </div>
         <div class="max-w-xl">
           <UiInput v-model="apiKey" type="password" :placeholder="t('aiSettings.apiKeyPlaceholder')" class="w-full" />
+          <p v-if="hasApiKey && !apiKey.trim()" class="mt-2 text-[0.8rem] text-muted">
+            已保存加密密钥。输入新密钥会覆盖，清空并等待自动保存会移除密钥。
+          </p>
         </div>
       </UiPanel>
 

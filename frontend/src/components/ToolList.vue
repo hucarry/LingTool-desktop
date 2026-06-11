@@ -4,6 +4,7 @@ import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import ToolCard from './tools/ToolCard.vue'
 import ToolListToolbar from './tools/ToolListToolbar.vue'
 import ToolSelectionBar from './tools/ToolSelectionBar.vue'
+import UiButton from './ui/UiButton.vue'
 import { useI18n } from '../composables/useI18n'
 import type { AddToolPayload, ToolItem } from '../types'
 

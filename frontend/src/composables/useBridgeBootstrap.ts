@@ -5,6 +5,7 @@ import { usePythonStore } from '../stores/python'
 import { useSettingsStore } from '../stores/settings'
 import { useTerminalsStore } from '../stores/terminals'
 import { useToolsStore } from '../stores/tools'
+import { useAiSettingsStore } from '../stores/aiSettings'
 import { createBridgeMessageHandler } from './bridge/createBridgeMessageHandler'
 
 let unsubscribe: (() => void) | null = null
@@ -15,6 +16,7 @@ export function useBridgeBootstrap() {
   const pythonStore = usePythonStore()
   const terminalsStore = useTerminalsStore()
   const settingsStore = useSettingsStore()
+  const aiSettingsStore = useAiSettingsStore()
   const notifications = useNotificationsStore()
   const { t } = useI18n()
   const handleBackendMessage = createBridgeMessageHandler({
@@ -22,6 +24,7 @@ export function useBridgeBootstrap() {
     pythonStore,
     terminalsStore,
     settingsStore,
+    aiSettingsStore,
     notifications,
     t,
   })
@@ -34,6 +37,7 @@ export function useBridgeBootstrap() {
     initialized = true
     unsubscribe = bridge.onMessage(handleBackendMessage)
     bridge.send({ type: 'getAppDefaults' })
+    aiSettingsStore.fetchSettings()
     terminalsStore.fetchTerminals()
   }
 

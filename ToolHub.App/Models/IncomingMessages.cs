@@ -131,3 +131,34 @@ public sealed class ExportDiagnosticBundleRequest : IncomingMessage
 {
     public string? OutputDirectory { get; set; }
 }
+
+public sealed class SaveAiSettingsRequest : IncomingMessage
+{
+    public bool IsCloudModelEnabled { get; set; }
+
+    public string? ApiBase { get; set; }
+
+    public string? ApiKey { get; set; }
+
+    public bool ClearApiKey { get; set; }
+
+    public string? Model { get; set; }
+
+    public List<string>? SavedApiBases { get; set; }
+}
+
+public sealed class TestAiConnectionRequest : IncomingMessage
+{
+}
+
+public sealed class TestAiModelRequest : IncomingMessage
+{
+    public string? Model { get; set; }
+}
+
+public sealed class SendAiChatRequest : IncomingMessage
+{
+    public string RequestId { get; set; } = string.Empty;
+
+    public List<AiChatMessage>? Messages { get; set; }
+}

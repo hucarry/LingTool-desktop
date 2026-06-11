@@ -1,55 +1,207 @@
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 
-const AI_API_BASE_KEY = 'toolhub.ai.apiBase'
-const AI_API_KEY_KEY = 'toolhub.ai.apiKey'
-const AI_MODEL_KEY = 'toolhub.ai.model'
-const AI_SAVED_BASES_KEY = 'toolhub.ai.savedApiBases'
-const AI_ENABLED_KEY = 'toolhub.ai.enabled'
+import { bridge } from '../services/bridge'
+import type {
+  AiChatCompletedMessage,
+  AiChatChunkMessage,
+  AiChatMessage,
+  AiConnectionTestedMessage,
+  AiModelTestedMessage,
+  AiSettingsMessage,
+  AiSettingsSavedMessage,
+} from '../types'
 
-function safeGet(key: string, defaultVal: string): string {
-  if (typeof window === 'undefined') return defaultVal
-  try {
-    return window.localStorage.getItem(key) ?? defaultVal
-  } catch {
-    return defaultVal
-  }
-}
-
-function safeSet(key: string, val: string) {
-  if (typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(key, val)
-  } catch {}
-}
+const defaultApiBase = 'https://api.openai.com/v1'
 
 const defaultPresets = [
-  'https://api.openai.com/v1',
+  defaultApiBase,
   'https://api.deepseek.com/v1',
-  'https://dashscope.aliyuncs.com/compatible-mode/v1'
+  'https://dashscope.aliyuncs.com/compatible-mode/v1',
 ]
 
-export const useAiSettingsStore = defineStore('aiSettings', () => {
-  const isCloudModelEnabled = ref(safeGet(AI_ENABLED_KEY, 'false') === 'true')
-  const apiBase = ref(safeGet(AI_API_BASE_KEY, 'https://api.openai.com/v1'))
-  const apiKey = ref(safeGet(AI_API_KEY_KEY, ''))
-  const model = ref(safeGet(AI_MODEL_KEY, 'gpt-3.5-turbo'))
+type ChatCallbacks = {
+  onChunk: (content: string) => void
+  onComplete: (result: { success: boolean; message?: string }) => void
+}
 
-  // 解析历史保存的 URL 列表
-  let initSaved: string[]
-  try {
-    const rawSaved = safeGet(AI_SAVED_BASES_KEY, '')
-    initSaved = rawSaved ? JSON.parse(rawSaved) : defaultPresets
-  } catch {
-    initSaved = defaultPresets
+function createRequestId(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+    return crypto.randomUUID()
   }
-  const savedApiBases = ref<string[]>(initSaved)
 
-  watch(isCloudModelEnabled, (val) => safeSet(AI_ENABLED_KEY, val.toString()))
-  watch(apiBase, (val) => safeSet(AI_API_BASE_KEY, val))
-  watch(apiKey, (val) => safeSet(AI_API_KEY_KEY, val))
-  watch(model, (val) => safeSet(AI_MODEL_KEY, val))
-  watch(savedApiBases, (val) => safeSet(AI_SAVED_BASES_KEY, JSON.stringify(val)), { deep: true })
+  return `ai-${Date.now()}-${Math.random().toString(16).slice(2)}`
+}
 
-  return { isCloudModelEnabled, apiBase, apiKey, model, savedApiBases }
+export const useAiSettingsStore = defineStore('aiSettings', () => {
+  const isCloudModelEnabled = ref(false)
+  const apiBase = ref(defaultApiBase)
+  const apiKey = ref('')
+  const hasApiKey = ref(false)
+  const model = ref('gpt-3.5-turbo')
+  const savedApiBases = ref<string[]>([...defaultPresets])
+  const initialized = ref(false)
+  const saving = ref(false)
+  const isTesting = ref(false)
+  const isTestingModel = ref(false)
+  const testResult = ref<{ success: boolean; message: string; models: string[] } | null>(null)
+  const testModelMessage = ref<{ success: boolean; text: string } | null>(null)
+
+  const chatCallbacks = new Map<string, ChatCallbacks>()
+
+  let suppressSave = false
+  let apiKeyDirty = false
+  let saveTimer: ReturnType<typeof setTimeout> | undefined
+
+  function fetchSettings(): void {
+    bridge.send({ type: 'getAiSettings' })
+  }
+
+  function applySettings(message: AiSettingsMessage | AiSettingsSavedMessage, keepApiKeyDraft = false): void {
+    suppressSave = true
+    const settings = message.settings
+    isCloudModelEnabled.value = settings.isCloudModelEnabled
+    apiBase.value = settings.apiBase
+    hasApiKey.value = settings.hasApiKey
+    model.value = settings.model
+    savedApiBases.value = settings.savedApiBases.length > 0 ? [...settings.savedApiBases] : [...defaultPresets]
+    if (!keepApiKeyDraft) {
+      apiKey.value = ''
+    }
+    apiKeyDirty = false
+    initialized.value = true
+    saving.value = false
+    suppressSave = false
+  }
+
+  function scheduleSave(): void {
+    if (!initialized.value || suppressSave) {
+      return
+    }
+
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+    }
+
+    saveTimer = setTimeout(saveSettings, 350)
+  }
+
+  function saveSettings(): void {
+    if (!initialized.value) {
+      return
+    }
+
+    saving.value = true
+    const trimmedApiKey = apiKey.value.trim()
+    bridge.send({
+      type: 'saveAiSettings',
+      isCloudModelEnabled: isCloudModelEnabled.value,
+      apiBase: apiBase.value,
+      apiKey: apiKeyDirty && trimmedApiKey ? trimmedApiKey : undefined,
+      clearApiKey: apiKeyDirty && !trimmedApiKey,
+      model: model.value,
+      savedApiBases: savedApiBases.value,
+    })
+  }
+
+  function handleSettingsSaved(message: AiSettingsSavedMessage): void {
+    applySettings(message, apiKey.value.trim().length > 0)
+  }
+
+  function testConnection(): void {
+    isTesting.value = true
+    testResult.value = null
+    saveSettings()
+    bridge.send({ type: 'testAiConnection' })
+  }
+
+  function testSpecificModel(): void {
+    if (!model.value.trim()) {
+      return
+    }
+
+    isTestingModel.value = true
+    testModelMessage.value = null
+    saveSettings()
+    bridge.send({
+      type: 'testAiModel',
+      model: model.value,
+    })
+  }
+
+  function handleConnectionTested(message: AiConnectionTestedMessage): void {
+    isTesting.value = false
+    testResult.value = message.result
+  }
+
+  function handleModelTested(message: AiModelTestedMessage): void {
+    isTestingModel.value = false
+    testModelMessage.value = message.result
+  }
+
+  function sendChat(
+    messages: AiChatMessage[],
+    onChunk: ChatCallbacks['onChunk'],
+    onComplete: ChatCallbacks['onComplete'],
+  ): boolean {
+    const requestId = createRequestId()
+    chatCallbacks.set(requestId, { onChunk, onComplete })
+    bridge.send({
+      type: 'sendAiChat',
+      requestId,
+      messages,
+    })
+    return true
+  }
+
+  function handleChatChunk(message: AiChatChunkMessage): void {
+    chatCallbacks.get(message.requestId)?.onChunk(message.content)
+  }
+
+  function handleChatCompleted(message: AiChatCompletedMessage): void {
+    const callbacks = chatCallbacks.get(message.requestId)
+    if (!callbacks) {
+      return
+    }
+
+    chatCallbacks.delete(message.requestId)
+    callbacks.onComplete({
+      success: message.success,
+      message: message.message,
+    })
+  }
+
+  watch([isCloudModelEnabled, apiBase, model], scheduleSave)
+  watch(savedApiBases, scheduleSave, { deep: true })
+  watch(apiKey, () => {
+    if (!suppressSave) {
+      apiKeyDirty = true
+      scheduleSave()
+    }
+  })
+
+  return {
+    isCloudModelEnabled,
+    apiBase,
+    apiKey,
+    hasApiKey,
+    model,
+    savedApiBases,
+    initialized,
+    saving,
+    isTesting,
+    isTestingModel,
+    testResult,
+    testModelMessage,
+    fetchSettings,
+    applySettings,
+    handleSettingsSaved,
+    testConnection,
+    testSpecificModel,
+    handleConnectionTested,
+    handleModelTested,
+    sendChat,
+    handleChatChunk,
+    handleChatCompleted,
+  }
 })

@@ -1,4 +1,15 @@
-import type { ToolType, ToolItem, RunInfo, AddToolPayload, PythonPackageItem, TerminalInfo } from './models'
+import type {
+  AiChatMessage,
+  AiConnectionTestResult,
+  AiModelTestResult,
+  AiSettingsView,
+  ToolType,
+  ToolItem,
+  RunInfo,
+  AddToolPayload,
+  PythonPackageItem,
+  TerminalInfo,
+} from './models'
 import {
   BRIDGE_MESSAGE_TYPES,
   type FileSelectionPurpose,
@@ -19,6 +30,35 @@ export interface GetAppDefaultsRequest {
 export interface ExportDiagnosticBundleRequest {
   type: typeof BRIDGE_MESSAGE_TYPES.EXPORT_DIAGNOSTIC_BUNDLE
   outputDirectory?: string
+}
+
+export interface GetAiSettingsRequest {
+  type: typeof BRIDGE_MESSAGE_TYPES.GET_AI_SETTINGS
+}
+
+export interface SaveAiSettingsRequest {
+  type: typeof BRIDGE_MESSAGE_TYPES.SAVE_AI_SETTINGS
+  isCloudModelEnabled: boolean
+  apiBase?: string
+  apiKey?: string
+  clearApiKey?: boolean
+  model?: string
+  savedApiBases?: string[]
+}
+
+export interface TestAiConnectionRequest {
+  type: typeof BRIDGE_MESSAGE_TYPES.TEST_AI_CONNECTION
+}
+
+export interface TestAiModelRequest {
+  type: typeof BRIDGE_MESSAGE_TYPES.TEST_AI_MODEL
+  model?: string
+}
+
+export interface SendAiChatRequest {
+  type: typeof BRIDGE_MESSAGE_TYPES.SEND_AI_CHAT
+  requestId: string
+  messages: AiChatMessage[]
 }
 
 export interface AddToolRequest {
@@ -129,6 +169,11 @@ export interface StopTerminalRequest {
 export type FrontMessage =
   | GetAppDefaultsRequest
   | ExportDiagnosticBundleRequest
+  | GetAiSettingsRequest
+  | SaveAiSettingsRequest
+  | TestAiConnectionRequest
+  | TestAiModelRequest
+  | SendAiChatRequest
   | GetToolsRequest
   | AddToolRequest
   | UpdateToolRequest
@@ -262,9 +307,48 @@ export interface DiagnosticBundleExportedMessage {
   exportedAt: string
 }
 
+export interface AiSettingsMessage {
+  type: typeof BRIDGE_MESSAGE_TYPES.AI_SETTINGS
+  settings: AiSettingsView
+}
+
+export interface AiSettingsSavedMessage {
+  type: typeof BRIDGE_MESSAGE_TYPES.AI_SETTINGS_SAVED
+  settings: AiSettingsView
+}
+
+export interface AiConnectionTestedMessage {
+  type: typeof BRIDGE_MESSAGE_TYPES.AI_CONNECTION_TESTED
+  result: AiConnectionTestResult
+}
+
+export interface AiModelTestedMessage {
+  type: typeof BRIDGE_MESSAGE_TYPES.AI_MODEL_TESTED
+  result: AiModelTestResult
+}
+
+export interface AiChatChunkMessage {
+  type: typeof BRIDGE_MESSAGE_TYPES.AI_CHAT_CHUNK
+  requestId: string
+  content: string
+}
+
+export interface AiChatCompletedMessage {
+  type: typeof BRIDGE_MESSAGE_TYPES.AI_CHAT_COMPLETED
+  requestId: string
+  success: boolean
+  message?: string
+}
+
 export type BackMessage =
   | AppDefaultsMessage
   | DiagnosticBundleExportedMessage
+  | AiSettingsMessage
+  | AiSettingsSavedMessage
+  | AiConnectionTestedMessage
+  | AiModelTestedMessage
+  | AiChatChunkMessage
+  | AiChatCompletedMessage
   | ToolsMessage
   | ToolAddedMessage
   | ToolUpdatedMessage

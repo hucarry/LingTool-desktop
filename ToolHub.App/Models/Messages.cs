@@ -23,6 +23,11 @@ public static class BridgeMessageTypes
     public const string StopTerminal = "stopTerminal";
     public const string GetAppDefaults = "getAppDefaults";
     public const string ExportDiagnosticBundle = "exportDiagnosticBundle";
+    public const string GetAiSettings = "getAiSettings";
+    public const string SaveAiSettings = "saveAiSettings";
+    public const string TestAiConnection = "testAiConnection";
+    public const string TestAiModel = "testAiModel";
+    public const string SendAiChat = "sendAiChat";
 
     public const string Tools = "tools";
     public const string RunStarted = "runStarted";
@@ -42,6 +47,12 @@ public static class BridgeMessageTypes
     public const string TerminalStatus = "terminalStatus";
     public const string AppDefaults = "appDefaults";
     public const string DiagnosticBundleExported = "diagnosticBundleExported";
+    public const string AiSettings = "aiSettings";
+    public const string AiSettingsSaved = "aiSettingsSaved";
+    public const string AiConnectionTested = "aiConnectionTested";
+    public const string AiModelTested = "aiModelTested";
+    public const string AiChatChunk = "aiChatChunk";
+    public const string AiChatCompleted = "aiChatCompleted";
     public const string Error = "error";
 }
 

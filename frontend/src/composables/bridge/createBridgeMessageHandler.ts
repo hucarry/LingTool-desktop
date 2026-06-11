@@ -1,5 +1,11 @@
 import type {
   AppDefaultsMessage,
+  AiChatChunkMessage,
+  AiChatCompletedMessage,
+  AiConnectionTestedMessage,
+  AiModelTestedMessage,
+  AiSettingsMessage,
+  AiSettingsSavedMessage,
   BackMessage,
   DiagnosticBundleExportedMessage,
   ErrorMessage,
@@ -60,12 +66,52 @@ export interface BridgeMessageHandlerDependencies {
     setDefaultPythonPath(path: string): void
     setDesktopPath(path?: string): void
   }
+  aiSettingsStore: {
+    applySettings(message: AiSettingsMessage): void
+    handleSettingsSaved(message: AiSettingsSavedMessage): void
+    handleConnectionTested(message: AiConnectionTestedMessage): void
+    handleModelTested(message: AiModelTestedMessage): void
+    handleChatChunk(message: AiChatChunkMessage): void
+    handleChatCompleted(message: AiChatCompletedMessage): void
+  }
   notifications: {
     error(message: string): void
     success(message: string): void
     warning(message: string): void
   }
   t: TranslateFn
+}
+
+function createAiHandlers(
+  dependencies: BridgeMessageHandlerDependencies,
+): Pick<BridgeMessageHandlerMap, 'aiSettings' | 'aiSettingsSaved' | 'aiConnectionTested' | 'aiModelTested' | 'aiChatChunk' | 'aiChatCompleted'> {
+  const { aiSettingsStore } = dependencies
+
+  return {
+    aiSettings(message: AiSettingsMessage) {
+      aiSettingsStore.applySettings(message)
+    },
+
+    aiSettingsSaved(message: AiSettingsSavedMessage) {
+      aiSettingsStore.handleSettingsSaved(message)
+    },
+
+    aiConnectionTested(message: AiConnectionTestedMessage) {
+      aiSettingsStore.handleConnectionTested(message)
+    },
+
+    aiModelTested(message: AiModelTestedMessage) {
+      aiSettingsStore.handleModelTested(message)
+    },
+
+    aiChatChunk(message: AiChatChunkMessage) {
+      aiSettingsStore.handleChatChunk(message)
+    },
+
+    aiChatCompleted(message: AiChatCompletedMessage) {
+      aiSettingsStore.handleChatCompleted(message)
+    },
+  }
 }
 
 function createAppHandlers(
@@ -225,6 +271,7 @@ export function createBridgeMessageHandler(dependencies: BridgeMessageHandlerDep
     ...createToolHandlers(dependencies),
     ...createPythonHandlers(dependencies),
     ...createTerminalHandlers(dependencies),
+    ...createAiHandlers(dependencies),
   }
 
   return (message: BackMessage): void => {

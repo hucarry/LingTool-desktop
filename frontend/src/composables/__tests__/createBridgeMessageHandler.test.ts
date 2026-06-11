@@ -40,6 +40,14 @@ function createDependencies() {
       setDefaultPythonPath: vi.fn(),
       setDesktopPath: vi.fn(),
     },
+    aiSettingsStore: {
+      applySettings: vi.fn(),
+      handleSettingsSaved: vi.fn(),
+      handleConnectionTested: vi.fn(),
+      handleModelTested: vi.fn(),
+      handleChatChunk: vi.fn(),
+      handleChatCompleted: vi.fn(),
+    },
     notifications: {
       error: vi.fn(),
       success: vi.fn(),
@@ -124,5 +132,22 @@ describe('createBridgeMessageHandler', () => {
       toolId: 'demo',
     })
     expect(dependencies.toolsStore.fetchTools).not.toHaveBeenCalled()
+  })
+
+  it('routes AI chat chunks to the AI settings store', () => {
+    const dependencies = createDependencies()
+    const handleMessage = createBridgeMessageHandler(dependencies)
+
+    handleMessage({
+      type: 'aiChatChunk',
+      requestId: 'request-1',
+      content: 'hello',
+    })
+
+    expect(dependencies.aiSettingsStore.handleChatChunk).toHaveBeenCalledWith({
+      type: 'aiChatChunk',
+      requestId: 'request-1',
+      content: 'hello',
+    })
   })
 })

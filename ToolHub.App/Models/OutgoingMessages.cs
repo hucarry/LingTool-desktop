@@ -272,6 +272,87 @@ public sealed class DiagnosticBundleExportedMessage
     public DateTimeOffset ExportedAt { get; }
 }
 
+public sealed class AiSettingsMessage
+{
+    public AiSettingsMessage(AiSettingsView settings)
+    {
+        Settings = settings;
+    }
+
+    public string Type { get; } = BridgeMessageTypes.AiSettings;
+
+    public AiSettingsView Settings { get; }
+}
+
+public sealed class AiSettingsSavedMessage
+{
+    public AiSettingsSavedMessage(AiSettingsView settings)
+    {
+        Settings = settings;
+    }
+
+    public string Type { get; } = BridgeMessageTypes.AiSettingsSaved;
+
+    public AiSettingsView Settings { get; }
+}
+
+public sealed class AiConnectionTestedMessage
+{
+    public AiConnectionTestedMessage(AiConnectionTestResult result)
+    {
+        Result = result;
+    }
+
+    public string Type { get; } = BridgeMessageTypes.AiConnectionTested;
+
+    public AiConnectionTestResult Result { get; }
+}
+
+public sealed class AiModelTestedMessage
+{
+    public AiModelTestedMessage(AiModelTestResult result)
+    {
+        Result = result;
+    }
+
+    public string Type { get; } = BridgeMessageTypes.AiModelTested;
+
+    public AiModelTestResult Result { get; }
+}
+
+public sealed class AiChatChunkMessage
+{
+    public AiChatChunkMessage(string requestId, string content)
+    {
+        RequestId = requestId;
+        Content = content;
+    }
+
+    public string Type { get; } = BridgeMessageTypes.AiChatChunk;
+
+    public string RequestId { get; }
+
+    public string Content { get; }
+}
+
+public sealed class AiChatCompletedMessage
+{
+    public AiChatCompletedMessage(string requestId, bool success, string? message = null)
+    {
+        RequestId = requestId;
+        Success = success;
+        Message = message;
+    }
+
+    public string Type { get; } = BridgeMessageTypes.AiChatCompleted;
+
+    public string RequestId { get; }
+
+    public bool Success { get; }
+
+    public string? Message { get; }
+}
+
 public sealed class ErrorMessage
 {
     public ErrorMessage(string message, object? details = null)

@@ -94,3 +94,27 @@ export interface TerminalInfo {
   exitCode?: number
   pid?: number
 }
+
+export interface AiSettingsView {
+  isCloudModelEnabled: boolean
+  apiBase: string
+  hasApiKey: boolean
+  model: string
+  savedApiBases: string[]
+}
+
+export interface AiChatMessage {
+  role: 'system' | 'user' | 'assistant'
+  content: string
+}
+
+export interface AiConnectionTestResult {
+  success: boolean
+  message: string
+  models: string[]
+}
+
+export interface AiModelTestResult {
+  success: boolean
+  text: string
+}

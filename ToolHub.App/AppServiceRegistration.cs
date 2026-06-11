@@ -34,6 +34,7 @@ internal static class AppServiceRegistration
         services.AddSingleton<IPythonPackageService>(provider =>
             new PythonPackageManager(appRoot, provider.GetRequiredService<ILogger<PythonPackageManager>>())
         );
+        services.AddSingleton<AiSettingsService>();
         services.AddSingleton<IFileDialogService>(_ => new AppDialogPicker(appRoot));
         services.AddSingleton<IProcessManager>(provider =>
             new ProcessManager(
@@ -53,6 +54,7 @@ internal static class AppServiceRegistration
         services.AddSingleton<IMessageRouteRegistrar, ToolExecutionMessageHandlers>();
         services.AddSingleton<IMessageRouteRegistrar, PythonMessageHandlers>();
         services.AddSingleton<IMessageRouteRegistrar, TerminalMessageHandlers>();
+        services.AddSingleton<IMessageRouteRegistrar, AiMessageHandlers>();
         services.AddSingleton<IMessageRouter>(provider =>
             new MessageRouter(
                 provider.GetServices<IMessageRouteRegistrar>(),

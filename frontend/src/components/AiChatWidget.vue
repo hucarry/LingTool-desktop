@@ -2,7 +2,8 @@
 import { ref, reactive, onMounted, nextTick } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAiSettingsStore } from '../stores/aiSettings'
-import { useQuikChat } from 'quikchat'
+import { useQuikChat } from '../composables/useQuikChat'
+import type { AiChatMessage } from '../types'
 
 const isOpen = ref(false)
 const position = reactive({ x: 100, y: 100 })
@@ -13,7 +14,7 @@ const isEdgeCollapsed = ref(false)
 const dragStart = { x: 0, y: 0, origX: 0, origY: 0 }
 
 const aiSettingsStore = useAiSettingsStore()
-const { apiBase, apiKey, model: aiModel } = storeToRefs(aiSettingsStore)
+const { apiBase, hasApiKey, model: aiModel } = storeToRefs(aiSettingsStore)
 
 const { messages, addMessage, appendMessage } = useQuikChat()
 
@@ -95,7 +96,7 @@ function scrollToBottom() {
 }
 
 // 原生系统 Prompt
-const systemContext = { role: 'system', content: 'You are a helpful assistant.' }
+const systemContext: AiChatMessage = { role: 'system', content: 'You are a helpful assistant.' }
 
 async function handleSendFromInput() {
   if (!inputMessage.value.trim() || isTyping.value) return
@@ -110,9 +111,9 @@ async function handleSendFromInput() {
   })
   scrollToBottom()
   
-  if (!apiBase.value || !aiModel.value) {
+  if (!apiBase.value || !aiModel.value || !hasApiKey.value) {
      addMessage({
-       content: '⚠️ 请先在系统左侧【AI 引擎设置】中配置 Base URL 与模型名称！',
+       content: '请先在系统左侧【AI 引擎设置】中配置 Base URL、API 密钥与模型名称。',
        userString: '系统',
        align: 'left'
      })
@@ -137,10 +138,7 @@ async function handleSendFromInput() {
   scrollToBottom()
   
   try {
-    const baseUrl = apiBase.value.trim().replace(/\/+$/, '')
-    
-    // 从历史构造 OpenAI 标准 messages
-    const apiMessages = [systemContext]
+    const apiMessages: AiChatMessage[] = [systemContext]
     // 聚合 messages
     for (const msg of messages.value) {
        // 不包含刚发出的自己为空的消息
@@ -152,55 +150,24 @@ async function handleSendFromInput() {
        }
     }
 
-    const reqPayload = {
-      model: aiModel.value.trim(),
-      messages: apiMessages,
-      stream: true
-    }
-    
-    const res = await fetch(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(apiKey.value.trim() ? { 'Authorization': `Bearer ${apiKey.value.trim()}` } : {})
+    aiSettingsStore.sendChat(
+      apiMessages,
+      (content) => {
+        appendMessage(aiId, content)
+        scrollToBottom()
       },
-      body: JSON.stringify(reqPayload)
-    })
-    
-    if (!res.ok) {
-       let errorMsg = res.statusText
-       try { const j = await res.json(); if(j.error) errorMsg = j.error.message || j.error } catch { }
-       throw new Error(`HTTP ${res.status}: ${errorMsg}`)
-    }
-    if (!res.body) throw new Error("API 响应无法读取，请检查网络！")
-    
-    const reader = res.body.getReader()
-    const decoder = new TextDecoder("utf-8")
-    let done = false
-    
-    while (!done) {
-      const { value, done: readerDone } = await reader.read()
-      done = readerDone
-      if (value) {
-        const chunkStr = decoder.decode(value, { stream: true })
-        for (const line of chunkStr.split('\n')) {
-           const cleanLine = line.trim()
-           if (cleanLine.startsWith('data: ') && cleanLine !== 'data: [DONE]') {
-              try {
-                const data = JSON.parse(cleanLine.substring(6))
-                if (data.choices?.[0]?.delta?.content) {
-                   appendMessage(aiId, data.choices[0].delta.content)
-                   scrollToBottom()
-                }
-              } catch (e) { }
-           }
+      (result) => {
+        if (!result.success) {
+          appendMessage(aiId, `\n\n[报错: ${result.message ?? '请求失败'}]`)
+          scrollToBottom()
         }
+
+        isTyping.value = false
       }
-    }
+    )
   } catch (err: any) {
     appendMessage(aiId, `\n\n[报错: ${err.message}]`)
     scrollToBottom()
-  } finally {
     isTyping.value = false
   }
 }

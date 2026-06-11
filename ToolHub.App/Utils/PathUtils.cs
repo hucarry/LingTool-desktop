@@ -42,11 +42,22 @@ public static class PathUtils
 
     public static string ResolveProjectRoot()
     {
+        return ResolveProjectRoot(Directory.GetCurrentDirectory(), AppContext.BaseDirectory);
+    }
+
+    internal static string ResolveProjectRoot(string currentDirectory, string baseDirectory)
+    {
         var candidates = new[]
         {
-            Directory.GetCurrentDirectory(),
-            AppContext.BaseDirectory
+            currentDirectory,
+            baseDirectory
         };
+
+        var publishedRoot = ResolvePublishedRoot(baseDirectory);
+        if (publishedRoot is not null)
+        {
+            return publishedRoot;
+        }
 
         foreach (var candidate in candidates)
         {
@@ -63,7 +74,7 @@ public static class PathUtils
             }
         }
 
-        return Directory.GetCurrentDirectory();
+        return currentDirectory;
     }
 
     public static IReadOnlyList<string> SplitCommandLine(string commandLine)
@@ -147,5 +158,17 @@ public static class PathUtils
         }
 
         return null;
+    }
+
+    private static string? ResolvePublishedRoot(string baseDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(baseDirectory))
+        {
+            return null;
+        }
+
+        var fullBaseDirectory = System.IO.Path.GetFullPath(baseDirectory);
+        var manifestPath = System.IO.Path.Combine(fullBaseDirectory, "release-manifest.txt");
+        return File.Exists(manifestPath) ? fullBaseDirectory : null;
     }
 }
