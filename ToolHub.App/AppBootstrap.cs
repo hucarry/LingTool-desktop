@@ -16,6 +16,8 @@ internal static class AppBootstrap
 
         try
         {
+            WindowsTaskbarIcon.SetAppUserModelId("ToolHub.LocalToolPlatform");
+
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
             ConsoleEncodingConfigurator.Configure();
 
@@ -107,6 +109,7 @@ internal static class AppBootstrap
             logger.LogInformation("Main window created. Loading frontend.");
 
             window.Load(indexPath);
+            AppWindowFactory.TryApplyWindowIcon(window);
             window.WaitForClose();
             logger.LogInformation("Main window closed. Shutting down host.");
             shutdownCoordinator.Shutdown();

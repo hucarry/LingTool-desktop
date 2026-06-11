@@ -34,63 +34,88 @@ $publishScriptRoot = Join-Path $projectRoot "scripts\publish"
 . (Join-Path $publishScriptRoot "PythonRuntime.ps1")
 . (Join-Path $publishScriptRoot "Policy.ps1")
 
-if ($NoBundlePortablePython) {
-    $BundlePortablePython = $false
+function Resolve-PublishOptions {
+    param(
+        [string]$Runtime,
+        [bool]$BundlePortablePython,
+        [bool]$BundlePortablePip,
+        [switch]$NoBundlePortablePython,
+        [switch]$NoBundlePortablePip,
+        [string]$BundledPythonSourcePath,
+        [switch]$AllowCondaPythonSource,
+        [string]$PortablePythonZipPath,
+        [string]$PortablePythonVersion,
+        [string]$GetPipScriptPath,
+        [string]$PortablePipIndexUrl,
+        [string[]]$PortablePipArgs
+    )
+
+    $resolved = [ordered]@{
+        Runtime = $Runtime
+        BundlePortablePython = $BundlePortablePython
+        BundlePortablePip = $BundlePortablePip
+        BundledPythonSourcePath = $BundledPythonSourcePath
+        AllowCondaPythonSource = [bool]$AllowCondaPythonSource
+        PortablePythonZipPath = $PortablePythonZipPath
+        PortablePythonVersion = $PortablePythonVersion
+        GetPipScriptPath = $GetPipScriptPath
+        PortablePipIndexUrl = $PortablePipIndexUrl
+        PortablePipArgs = @($PortablePipArgs)
+    }
+
+    if ($NoBundlePortablePython) {
+        $resolved.BundlePortablePython = $false
+    }
+
+    if ($NoBundlePortablePip) {
+        $resolved.BundlePortablePip = $false
+    }
+
+    if ($resolved.Runtime -notlike "win-*") {
+        throw "publish.ps1 only supports Windows runtimes. Use win-x64, win-x86, or another win-* RID."
+    }
+
+    if (-not $resolved.BundlePortablePython -and $resolved.BundlePortablePip) {
+        Write-Warn "BundlePortablePip requires BundlePortablePython. Portable pip bundling will be skipped."
+        $resolved.BundlePortablePip = $false
+    }
+
+    if ($resolved.BundlePortablePython -and -not [string]::IsNullOrWhiteSpace($resolved.PortablePythonZipPath)) {
+        Write-Warn "PortablePythonZipPath is ignored. publish.ps1 now bundles a full Python installation directory instead of an embed zip."
+    }
+
+    if ($resolved.BundlePortablePython -and $resolved.PortablePythonVersion -ne "3.12.10") {
+        Write-Warn "PortablePythonVersion is ignored. The bundled Python version now follows the selected full Python source installation."
+    }
+
+    if (-not $resolved.BundlePortablePython -and -not [string]::IsNullOrWhiteSpace($resolved.BundledPythonSourcePath)) {
+        Write-Warn "BundledPythonSourcePath is ignored because portable Python bundling is disabled."
+    }
+
+    if (-not $resolved.BundlePortablePython -and $resolved.AllowCondaPythonSource) {
+        Write-Warn "AllowCondaPythonSource has no effect because portable Python bundling is disabled."
+    }
+
+    if (-not $resolved.BundlePortablePip -and -not [string]::IsNullOrWhiteSpace($resolved.GetPipScriptPath)) {
+        Write-Warn "GetPipScriptPath is ignored because bundled pip installation is disabled."
+    }
+
+    if (-not $resolved.BundlePortablePip -and -not [string]::IsNullOrWhiteSpace($resolved.PortablePipIndexUrl)) {
+        Write-Warn "PortablePipIndexUrl is ignored because bundled pip installation is disabled."
+    }
+
+    if (-not $resolved.BundlePortablePip -and $resolved.PortablePipArgs.Count -gt 0) {
+        Write-Warn "PortablePipArgs are ignored because bundled pip installation is disabled."
+    }
+
+    return [pscustomobject]$resolved
 }
 
-if ($NoBundlePortablePip) {
-    $BundlePortablePip = $false
-}
+function Invoke-PublishFrontend([string]$frontendDir, [switch]$NoFrontendInstall, [switch]$NoFrontendBuild) {
+    if ($NoFrontendBuild) {
+        return
+    }
 
-if ($Runtime -notlike "win-*") {
-    throw "publish.ps1 only supports Windows runtimes. Use win-x64, win-x86, or another win-* RID."
-}
-
-if (-not $BundlePortablePython -and $BundlePortablePip) {
-    Write-Warn "BundlePortablePip requires BundlePortablePython. Portable pip bundling will be skipped."
-    $BundlePortablePip = $false
-}
-
-if ($BundlePortablePython -and -not [string]::IsNullOrWhiteSpace($PortablePythonZipPath)) {
-    Write-Warn "PortablePythonZipPath is ignored. publish.ps1 now bundles a full Python installation directory instead of an embed zip."
-}
-
-if ($BundlePortablePython -and $PortablePythonVersion -ne "3.12.10") {
-    Write-Warn "PortablePythonVersion is ignored. The bundled Python version now follows the selected full Python source installation."
-}
-
-if (-not $BundlePortablePython -and -not [string]::IsNullOrWhiteSpace($BundledPythonSourcePath)) {
-    Write-Warn "BundledPythonSourcePath is ignored because portable Python bundling is disabled."
-}
-
-if (-not $BundlePortablePython -and $AllowCondaPythonSource) {
-    Write-Warn "AllowCondaPythonSource has no effect because portable Python bundling is disabled."
-}
-
-if (-not $BundlePortablePip -and -not [string]::IsNullOrWhiteSpace($GetPipScriptPath)) {
-    Write-Warn "GetPipScriptPath is ignored because bundled pip installation is disabled."
-}
-
-if (-not $BundlePortablePip -and -not [string]::IsNullOrWhiteSpace($PortablePipIndexUrl)) {
-    Write-Warn "PortablePipIndexUrl is ignored because bundled pip installation is disabled."
-}
-
-if (-not $BundlePortablePip -and $PortablePipArgs.Count -gt 0) {
-    Write-Warn "PortablePipArgs are ignored because bundled pip installation is disabled."
-}
-
-Set-Location $projectRoot
-
-Write-Info "Project root: $projectRoot"
-Write-Info "Output directory: $outputDir"
-if ($env:CONDA_PREFIX) {
-    Write-Warn "Conda environment detected: $($env:CONDA_PREFIX)"
-    Write-Warn "If you see unrelated PowerShell/conda Unicode errors, re-run this script with -NoProfile."
-}
-
-Write-PublishPolicySummary -bundlePortablePython:$BundlePortablePython -bundlePortablePip:$BundlePortablePip
-
-if (-not $NoFrontendBuild) {
     Push-Location $frontendDir
     try {
         if (-not $NoFrontendInstall) {
@@ -109,10 +134,117 @@ if (-not $NoFrontendBuild) {
     }
 }
 
-Run-Step "Build backend for host regression (dotnet build Debug)" {
-    dotnet build $backendProject -c Debug
-    Assert-LastExitCode "dotnet build Debug"
+function Invoke-PublishBackend([string]$backendProject, [string]$runtime, [string]$configuration, [string]$outputDir) {
+    Run-Step "Build backend for host regression (dotnet build Debug)" {
+        dotnet build $backendProject -c Debug
+        Assert-LastExitCode "dotnet build Debug"
+    }
+
+    $publishArgs = @(
+        "publish", $backendProject,
+        "-c", $configuration,
+        "-r", $runtime,
+        "-o", $outputDir,
+        "-p:SelfContained=true",
+        "-p:PublishSingleFile=true",
+        "-p:IncludeNativeLibrariesForSelfExtract=true",
+        "-p:IncludeAllContentForSelfExtract=true",
+        "-p:EnableCompressionInSingleFile=true"
+    )
+
+    Run-Step "Publish backend (dotnet publish)" {
+        dotnet @publishArgs
+        Assert-LastExitCode "dotnet publish"
+    }
 }
+
+function Invoke-PublishPythonBundle(
+    [bool]$bundlePortablePython,
+    [bool]$bundlePortablePip,
+    [string]$outputDir,
+    [string]$bundledPythonSourcePath,
+    [string]$getPipScriptPath,
+    [string]$portablePipIndexUrl,
+    [string[]]$portablePipArgs
+) {
+    if (-not $bundlePortablePython) {
+        return $null
+    }
+
+    $portablePythonDir = Join-Path $outputDir "python"
+    $bundledPython = Resolve-FullPythonSource $bundledPythonSourcePath
+    Write-Info "Bundled Python source: $($bundledPython.PythonExe)"
+
+    Run-Step "Bundle full Python runtime" {
+        Copy-FullPythonRuntime -pythonDir $portablePythonDir -sourcePythonRoot $bundledPython.PythonRoot
+    }
+
+    if ($bundlePortablePip) {
+        Run-Step "Ensure pip in bundled Python" {
+            Ensure-FullPythonPip -pythonDir $portablePythonDir -getPipScriptPath $getPipScriptPath -pipIndexUrl $portablePipIndexUrl -pipArgs $portablePipArgs
+        }
+    }
+
+    return $bundledPython
+}
+
+function Assert-PublishOutput([string]$outputDir, [bool]$bundlePortablePython) {
+    if (-not (Test-Path $outputDir)) {
+        throw "Publish output directory was not created: $outputDir"
+    }
+
+    $manifestPath = Join-Path $outputDir "release-manifest.txt"
+    if (-not (Test-Path $manifestPath)) {
+        throw "Release manifest was not written: $manifestPath"
+    }
+
+    if ($bundlePortablePython) {
+        $pythonExe = Join-Path $outputDir "python\python.exe"
+        if (-not (Test-Path $pythonExe)) {
+            throw "Bundled Python runtime was not found: $pythonExe"
+        }
+    }
+}
+
+function Get-PythonSourceSummary([object]$bundledPython) {
+    if ($null -eq $bundledPython) {
+        return ""
+    }
+
+    $pythonExeProperty = $bundledPython.PSObject.Properties["PythonExe"]
+    if ($null -eq $pythonExeProperty -or [string]::IsNullOrWhiteSpace([string]$pythonExeProperty.Value)) {
+        return ""
+    }
+
+    return [string]$pythonExeProperty.Value
+}
+
+$resolvedPublishOptions = Resolve-PublishOptions `
+    -Runtime $Runtime `
+    -BundlePortablePython $BundlePortablePython `
+    -BundlePortablePip $BundlePortablePip `
+    -NoBundlePortablePython:$NoBundlePortablePython `
+    -NoBundlePortablePip:$NoBundlePortablePip `
+    -BundledPythonSourcePath $BundledPythonSourcePath `
+    -AllowCondaPythonSource:$AllowCondaPythonSource `
+    -PortablePythonZipPath $PortablePythonZipPath `
+    -PortablePythonVersion $PortablePythonVersion `
+    -GetPipScriptPath $GetPipScriptPath `
+    -PortablePipIndexUrl $PortablePipIndexUrl `
+    -PortablePipArgs $PortablePipArgs
+
+Set-Location $projectRoot
+
+Write-Info "Project root: $projectRoot"
+Write-Info "Output directory: $outputDir"
+if ($env:CONDA_PREFIX) {
+    Write-Warn "Conda environment detected: $($env:CONDA_PREFIX)"
+    Write-Warn "If you see unrelated PowerShell/conda Unicode errors, re-run this script with -NoProfile."
+}
+
+Write-PublishPolicySummary -bundlePortablePython:$resolvedPublishOptions.BundlePortablePython -bundlePortablePip:$resolvedPublishOptions.BundlePortablePip
+
+Invoke-PublishFrontend -frontendDir $frontendDir -NoFrontendInstall:$NoFrontendInstall -NoFrontendBuild:$NoFrontendBuild
 
 if (-not $NoHostRegression) {
     Invoke-HostRegressionChecks -projectRoot $projectRoot
@@ -122,47 +254,27 @@ if ((Test-Path $outputDir) -and (-not $NoClean)) {
     Run-Step "Clean output folder: $outputDir" { Remove-DirectoryRobustly $outputDir }
 }
 
-$publishArgs = @(
-    "publish", $backendProject,
-    "-c", $Configuration,
-    "-r", $Runtime,
-    "-o", $outputDir,
-    "-p:SelfContained=true",
-    "-p:PublishSingleFile=true",
-    "-p:IncludeNativeLibrariesForSelfExtract=true",
-    "-p:IncludeAllContentForSelfExtract=true",
-    "-p:EnableCompressionInSingleFile=true"
-)
+Invoke-PublishBackend -backendProject $backendProject -runtime $resolvedPublishOptions.Runtime -configuration $Configuration -outputDir $outputDir
 
-Run-Step "Publish backend (dotnet publish)" {
-    dotnet @publishArgs
-    Assert-LastExitCode "dotnet publish"
-}
+$bundledPython = Invoke-PublishPythonBundle `
+    -bundlePortablePython $resolvedPublishOptions.BundlePortablePython `
+    -bundlePortablePip $resolvedPublishOptions.BundlePortablePip `
+    -outputDir $outputDir `
+    -bundledPythonSourcePath $resolvedPublishOptions.BundledPythonSourcePath `
+    -getPipScriptPath $resolvedPublishOptions.GetPipScriptPath `
+    -portablePipIndexUrl $resolvedPublishOptions.PortablePipIndexUrl `
+    -portablePipArgs $resolvedPublishOptions.PortablePipArgs
 
-if ($BundlePortablePython) {
-    $portablePythonDir = Join-Path $outputDir "python"
-    $bundledPython = Resolve-FullPythonSource $BundledPythonSourcePath
-    Write-Info "Bundled Python source: $($bundledPython.PythonExe)"
-
-    Run-Step "Bundle full Python runtime" {
-        Copy-FullPythonRuntime -pythonDir $portablePythonDir -sourcePythonRoot $bundledPython.PythonRoot
-    }
-
-    if ($BundlePortablePip) {
-        Run-Step "Ensure pip in bundled Python" {
-            Ensure-FullPythonPip -pythonDir $portablePythonDir -getPipScriptPath $GetPipScriptPath -pipIndexUrl $PortablePipIndexUrl -pipArgs $PortablePipArgs
-        }
-    }
-}
-
-$bundledPythonSourceExe = if ($BundlePortablePython) { $bundledPython.PythonExe } else { "" }
+$bundledPythonSourceExe = if ($resolvedPublishOptions.BundlePortablePython) { Get-PythonSourceSummary $bundledPython } else { "" }
 Write-ReleaseManifest `
     -outputDir $outputDir `
-    -runtime $Runtime `
+    -runtime $resolvedPublishOptions.Runtime `
     -configuration $Configuration `
-    -bundlePortablePython:$BundlePortablePython `
-    -bundlePortablePip:$BundlePortablePip `
+    -bundlePortablePython:$resolvedPublishOptions.BundlePortablePython `
+    -bundlePortablePip:$resolvedPublishOptions.BundlePortablePip `
     -pythonSourceExe $bundledPythonSourceExe
+
+Assert-PublishOutput -outputDir $outputDir -bundlePortablePython:$resolvedPublishOptions.BundlePortablePython
 
 Write-Host ""
 Write-Host "Publish completed." -ForegroundColor Green

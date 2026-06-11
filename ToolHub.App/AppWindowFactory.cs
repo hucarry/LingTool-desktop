@@ -17,11 +17,20 @@ internal static class AppWindowFactory
     )
     {
         var logger = loggerFactory.CreateLogger(typeof(AppWindowFactory).FullName ?? nameof(AppWindowFactory));
+        var iconPath = ResolveWindowIconPath();
         PhotinoWindow? window = null;
         window = new PhotinoWindow().SetTitle("ToolHub Local Tool Platform")
+            .SetIconFile(iconPath)
             .SetUseOsDefaultLocation(true)
             .SetSize(1380, 900)
             .Center()
+            .RegisterWindowCreatedHandler((sender, _) =>
+            {
+                if (sender is PhotinoWindow createdWindow)
+                {
+                    TryApplyWindowIcon(createdWindow);
+                }
+            })
             .RegisterWindowClosingHandler((_, _) =>
             {
                 shutdownCoordinator.Shutdown();
@@ -48,6 +57,23 @@ internal static class AppWindowFactory
             });
 
         return window;
+    }
+
+    internal static string ResolveWindowIconPath()
+    {
+        return Path.Combine(AppContext.BaseDirectory, "Assets", "toolhub.ico");
+    }
+
+    internal static void TryApplyWindowIcon(PhotinoWindow window)
+    {
+        try
+        {
+            WindowsTaskbarIcon.ApplyWindowIcon(window.WindowHandle, ResolveWindowIconPath());
+        }
+        catch (ApplicationException)
+        {
+            // Photino exposes WindowHandle only after the native window is initialized.
+        }
     }
 
     internal static string ResolveFrontendIndexPath(string appRoot)
