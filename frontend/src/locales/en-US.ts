@@ -332,4 +332,11 @@ export const enUSMessages = {
   'log.copied': 'Logs copied to clipboard',
   'log.copyFailed': 'Copy failed, check clipboard permissions',
   'log.empty': 'No logs available',
+
+  'error.boundary.title': 'Application Error',
+  'error.boundary.message':
+    'Sorry, the application encountered an unexpected error. You can try reloading or resetting the application.',
+  'error.boundary.details': 'View error details',
+  'error.boundary.reload': 'Reload',
+  'error.boundary.reset': 'Reset',
 } as const satisfies Record<string, string>;

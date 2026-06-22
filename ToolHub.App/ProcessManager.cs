@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using ToolHub.App.Configuration;
 using ToolHub.App.Models;
 using ToolHub.App.Runtime;
 using ToolHub.App.Utils;
@@ -10,8 +11,7 @@ namespace ToolHub.App;
 
 public sealed class ProcessManager : IProcessManager
 {
-    private const int MaxCompletedRunHistory = 200;
-
+    private readonly ProcessManagerOptions _options;
     private readonly ConcurrentDictionary<string, RunContext> _runs = new();
     private readonly Action<object> _sendMessage;
     private readonly ILogger<ProcessManager> _logger;
@@ -19,8 +19,17 @@ public sealed class ProcessManager : IProcessManager
     private bool _disposed;
 
     public ProcessManager(Action<object> sendMessage, ILogger<ProcessManager>? logger = null)
+        : this(sendMessage, new ProcessManagerOptions(), logger)
+    {
+    }
+
+    public ProcessManager(
+        Action<object> sendMessage,
+        ProcessManagerOptions options,
+        ILogger<ProcessManager>? logger = null)
     {
         _sendMessage = sendMessage;
+        _options = options;
         _logger = logger ?? NullLogger<ProcessManager>.Instance;
     }
 
@@ -138,15 +147,23 @@ public sealed class ProcessManager : IProcessManager
                 {
                     context.RequestStop();
                     ProcessKiller.KillProcessTreeAsync(context.Process)
-                        .Wait(TimeSpan.FromSeconds(3));
+                        .Wait(_options.ProcessKillTimeout);
                 }
             }
-            catch
+            catch (AggregateException ex)
             {
-                // Ignore shutdown failures.
+                _logger.LogWarning(ex, "Error killing process tree during shutdown for RunId {RunId}.", context.Run.RunId);
+            }
+            catch (TimeoutException)
+            {
+                _logger.LogWarning("Timeout killing process tree during shutdown for RunId {RunId}.", context.Run.RunId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Unexpected error during process cleanup for RunId {RunId}.", context.Run.RunId);
             }
 
-            ProcessRunUtilities.DisposeProcessSafe(context.Process);
+            ProcessRunUtilities.DisposeProcessSafe(context.Process, _logger);
         }
     }
 
@@ -231,7 +248,47 @@ public sealed class ProcessManager : IProcessManager
 
     private void TrimCompletedRuns()
     {
-        ProcessRunUtilities.TrimCompletedRuns(_runs, context => context.Run, MaxCompletedRunHistory);
+        ProcessRunUtilities.TrimCompletedRuns(
+            _runs,
+            context => context.Run,
+            _options.MaxCompletedRunHistory,
+            _options.CompletedRunRetention);
+        TrimLongRunningProcesses();
+    }
+
+    private void TrimLongRunningProcesses()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var longRunningProcesses = _runs
+            .Where(pair =>
+            {
+                var run = pair.Value.Run;
+                return run.EndTime is null && (now - run.StartTime) > _options.MaxRunningProcessAge;
+            })
+            .ToList();
+
+        if (longRunningProcesses.Count == 0)
+        {
+            return;
+        }
+
+        _logger.LogWarning(
+            "Found {Count} long-running processes (older than {MaxAge}). These will be logged but not terminated automatically.",
+            longRunningProcesses.Count,
+            _options.MaxRunningProcessAge
+        );
+
+        foreach (var entry in longRunningProcesses)
+        {
+            var run = entry.Value.Run;
+            _logger.LogWarning(
+                "Long-running process detected: RunId={RunId}, ToolId={ToolId}, StartTime={StartTime}, Age={Age}",
+                run.RunId,
+                run.ToolId,
+                run.StartTime,
+                now - run.StartTime
+            );
+        }
     }
 
     private sealed class RunContext

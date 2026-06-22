@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Pty.Net;
+using ToolHub.App.Configuration;
 using ToolHub.App.Models;
 using ToolHub.App.Runtime;
 using ToolHub.App.Utils;
@@ -11,17 +12,24 @@ namespace ToolHub.App;
 
 public sealed class TerminalManager : ITerminalManager
 {
-    private const int DefaultCols = 120;
-    private const int DefaultRows = 30;
-
+    private readonly TerminalManagerOptions _options;
     private readonly Action<object> _sendMessage;
     private readonly ConcurrentDictionary<string, TerminalContext> _terminals = new();
     private readonly ILogger<TerminalManager> _logger;
     private bool _isDisposed;
 
     public TerminalManager(Action<object> sendMessage, ILogger<TerminalManager>? logger = null)
+        : this(sendMessage, new TerminalManagerOptions(), logger)
+    {
+    }
+
+    public TerminalManager(
+        Action<object> sendMessage,
+        TerminalManagerOptions options,
+        ILogger<TerminalManager>? logger = null)
     {
         _sendMessage = sendMessage;
+        _options = options;
         _logger = logger ?? NullLogger<TerminalManager>.Instance;
     }
 
@@ -30,7 +38,8 @@ public sealed class TerminalManager : ITerminalManager
         string? shell = null,
         string? cwd = null,
         string? toolType = null,
-        string? runtimePath = null)
+        string? runtimePath = null,
+        CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
 
@@ -51,8 +60,8 @@ public sealed class TerminalManager : ITerminalManager
                 App = info.Shell,
                 CommandLine = GetShellArgs(info.Shell),
                 Cwd = info.Cwd,
-                Cols = DefaultCols,
-                Rows = DefaultRows,
+                Cols = _options.DefaultCols,
+                Rows = _options.DefaultRows,
                 VerbatimCommandLine = false
             };
 
@@ -64,7 +73,7 @@ public sealed class TerminalManager : ITerminalManager
                 info.Title
             );
 
-            var connection = await PtyProvider.SpawnAsync(options, CancellationToken.None);
+            var connection = await PtyProvider.SpawnAsync(options, cancellationToken);
             var context = new TerminalContext(info, connection);
 
             if (!_terminals.TryAdd(info.TerminalId, context))
@@ -82,8 +91,8 @@ public sealed class TerminalManager : ITerminalManager
             var bootstrapCommand = BuildTerminalBootstrapCommand(info.Shell, info.Cwd, toolType, runtimePath);
             if (!string.IsNullOrWhiteSpace(bootstrapCommand))
             {
-                await Task.Delay(350);
-                await SendInputAsync(info.TerminalId, bootstrapCommand);
+                await Task.Delay(_options.ShellInitializationDelayMs, cancellationToken);
+                await SendInputAsync(info.TerminalId, bootstrapCommand, cancellationToken);
             }
 
             return info;
@@ -104,7 +113,7 @@ public sealed class TerminalManager : ITerminalManager
         }
     }
 
-    public async Task<bool> SendInputAsync(string terminalId, string data)
+    public async Task<bool> SendInputAsync(string terminalId, string data, CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
 
@@ -116,11 +125,11 @@ public sealed class TerminalManager : ITerminalManager
         try
         {
             var bytes = Encoding.UTF8.GetBytes(data);
-            await context.WriteLock.WaitAsync();
+            await context.WriteLock.WaitAsync(cancellationToken);
             try
             {
-                await context.Connection.WriterStream.WriteAsync(bytes, 0, bytes.Length);
-                await context.Connection.WriterStream.FlushAsync();
+                await context.Connection.WriterStream.WriteAsync(bytes, 0, bytes.Length, cancellationToken);
+                await context.Connection.WriterStream.FlushAsync(cancellationToken);
             }
             finally
             {
@@ -144,9 +153,17 @@ public sealed class TerminalManager : ITerminalManager
             {
                 context.Connection.Resize(cols, rows);
             }
-            catch
+            catch (ObjectDisposedException)
             {
-                // Ignore resize errors.
+                _logger.LogDebug("Cannot resize terminal {TerminalId} - connection is disposed.", terminalId);
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogDebug(ex, "Cannot resize terminal {TerminalId} - invalid operation.", terminalId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Unexpected error resizing terminal {TerminalId}.", terminalId);
             }
         }
     }
@@ -154,14 +171,15 @@ public sealed class TerminalManager : ITerminalManager
     public async Task RunToolInTerminalAsync(
         string? terminalId,
         RunnableTool tool,
-        ResolvedRunCommand resolvedCommand)
+        ResolvedRunCommand resolvedCommand,
+        CancellationToken cancellationToken = default)
     {
         string targetTerminalId;
         if (string.IsNullOrEmpty(terminalId) || !_terminals.ContainsKey(terminalId))
         {
-            var started = await StartTerminalAsync(title: tool.Name, cwd: tool.Cwd);
+            var started = await StartTerminalAsync(title: tool.Name, cwd: tool.Cwd, cancellationToken: cancellationToken);
             targetTerminalId = started.TerminalId;
-            await Task.Delay(500);
+            await Task.Delay(_options.NewTerminalStabilizationDelayMs, cancellationToken);
         }
         else
         {
@@ -187,7 +205,7 @@ public sealed class TerminalManager : ITerminalManager
             targetTerminalId,
             context.Info.Shell
         );
-        await SendInputAsync(targetTerminalId, command);
+        await SendInputAsync(targetTerminalId, command, cancellationToken);
     }
 
     public void StopTerminal(string terminalId)
@@ -226,15 +244,14 @@ public sealed class TerminalManager : ITerminalManager
 
     private async Task ReadOutputAsync(TerminalContext context)
     {
-        var buffer = new byte[4096];
+        var buffer = new byte[_options.OutputBufferSize];
         var textBuffer = new StringBuilder();
         var flushLock = new object();
-        const int flushIntervalMs = 50;
 
         using var flushTimer = new System.Threading.Timer(_ =>
         {
             FlushOutputBuffer(context, textBuffer, flushLock);
-        }, null, flushIntervalMs, flushIntervalMs);
+        }, null, _options.OutputFlushIntervalMs, _options.OutputFlushIntervalMs);
 
         try
         {
@@ -375,15 +392,19 @@ public sealed class TerminalManager : ITerminalManager
         }
     }
 
-    private static void ForceStopTerminalProcess(TerminalContext context)
+    private void ForceStopTerminalProcess(TerminalContext context)
     {
         try
         {
             context.Connection.Kill();
         }
-        catch
+        catch (InvalidOperationException)
         {
-            // Ignore direct PTY kill errors.
+            _logger.LogDebug("PTY connection for terminal {TerminalId} cannot be killed - may already be terminated.", context.Info.TerminalId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Error killing PTY connection for terminal {TerminalId}.", context.Info.TerminalId);
         }
 
         if (context.Info.Pid is not int pid || pid <= 0)
@@ -395,9 +416,13 @@ public sealed class TerminalManager : ITerminalManager
         {
             ProcessKiller.KillProcessTreeAsync(pid).GetAwaiter().GetResult();
         }
-        catch
+        catch (InvalidOperationException)
         {
-            // Ignore process tree kill errors.
+            _logger.LogDebug("Process tree for terminal {TerminalId} (PID {Pid}) cannot be killed - may already be terminated.", context.Info.TerminalId, pid);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Error killing process tree for terminal {TerminalId} (PID {Pid}).", context.Info.TerminalId, pid);
         }
     }
 
@@ -407,8 +432,14 @@ public sealed class TerminalManager : ITerminalManager
         {
             return context.Connection.ExitCode;
         }
-        catch
+        catch (InvalidOperationException)
         {
+            // Process has not exited yet or connection is not available
+            return null;
+        }
+        catch (Exception)
+        {
+            // Connection may be disposed or in invalid state
             return null;
         }
     }
@@ -438,8 +469,13 @@ public sealed class TerminalManager : ITerminalManager
             {
                 ReadCancellation.Cancel();
             }
-            catch
+            catch (ObjectDisposedException)
             {
+                // CancellationTokenSource already disposed
+            }
+            catch (AggregateException)
+            {
+                // One or more cancellation callbacks threw an exception
             }
         }
 
@@ -449,8 +485,13 @@ public sealed class TerminalManager : ITerminalManager
             {
                 ReadCancellation.Cancel();
             }
-            catch
+            catch (ObjectDisposedException)
             {
+                // CancellationTokenSource already disposed
+            }
+            catch (AggregateException)
+            {
+                // One or more cancellation callbacks threw an exception
             }
 
             Connection.Dispose();

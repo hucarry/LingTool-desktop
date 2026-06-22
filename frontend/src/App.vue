@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted } from 'vue';
 import { storeToRefs } from 'pinia';
 
+import ErrorBoundary from './components/ErrorBoundary.vue';
 import NotificationViewport from './components/NotificationViewport.vue';
 import AiChatWidget from './components/AiChatWidget.vue';
 import WorkbenchLayout from './components/layout/WorkbenchLayout.vue';
@@ -31,20 +32,22 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <WorkbenchLayout />
+  <ErrorBoundary>
+    <WorkbenchLayout />
 
-  <ToolRunner
-    v-model:visible="runnerVisible"
-    v-model:runtime-override="runtimeOverride"
-    :tool="activeTool"
-    :default-python-path="defaultPythonPath"
-    :default-node-path="defaultNodePath"
-    @pick-runtime="toolsStore.pickRuntimePath"
-    @run="toolsStore.runToolInTerminal"
-    @open-url="toolsStore.openUrlTool"
-  />
+    <ToolRunner
+      v-model:visible="runnerVisible"
+      v-model:runtime-override="runtimeOverride"
+      :tool="activeTool"
+      :default-python-path="defaultPythonPath"
+      :default-node-path="defaultNodePath"
+      @pick-runtime="toolsStore.pickRuntimePath"
+      @run="toolsStore.runToolInTerminal"
+      @open-url="toolsStore.openUrlTool"
+    />
 
-  <NotificationViewport />
+    <NotificationViewport />
 
-  <AiChatWidget v-if="isCloudModelEnabled" />
+    <AiChatWidget v-if="isCloudModelEnabled" />
+  </ErrorBoundary>
 </template>

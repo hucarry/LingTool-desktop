@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using Microsoft.Extensions.Logging;
 using ToolHub.App.Models;
 
 namespace ToolHub.App;
@@ -12,8 +13,14 @@ internal static class ProcessRunUtilities
         {
             return !process.HasExited;
         }
-        catch
+        catch (InvalidOperationException)
         {
+            // Process has not been started or has already been disposed
+            return false;
+        }
+        catch (NotSupportedException)
+        {
+            // Process was not started through this object
             return false;
         }
     }
@@ -24,8 +31,14 @@ internal static class ProcessRunUtilities
         {
             return process.ExitCode;
         }
-        catch
+        catch (InvalidOperationException)
         {
+            // Process has not exited or has not been started
+            return null;
+        }
+        catch (NotSupportedException)
+        {
+            // Process was not started through this object
             return null;
         }
     }
@@ -45,23 +58,46 @@ internal static class ProcessRunUtilities
         };
     }
 
-    internal static void DisposeProcessSafe(Process process)
+    internal static void DisposeProcessSafe(Process process, ILogger? logger = null)
     {
         try
         {
             process.Dispose();
         }
-        catch
+        catch (InvalidOperationException ex)
         {
-            // Ignore process cleanup failures.
+            logger?.LogDebug(ex, "Process dispose failed - process may have already been disposed.");
+        }
+        catch (Exception ex)
+        {
+            logger?.LogWarning(ex, "Unexpected error while disposing process.");
         }
     }
 
     internal static void TrimCompletedRuns<TContext>(
         ConcurrentDictionary<string, TContext> runs,
         Func<TContext, RunInfo> getRun,
-        int maxCompletedRunHistory)
+        int maxCompletedRunHistory,
+        TimeSpan completedRunRetention)
     {
+        var now = DateTimeOffset.UtcNow;
+
+        // Remove stale completed runs (older than retention threshold)
+        var staleRuns = runs
+            .Where(pair =>
+            {
+                var run = getRun(pair.Value);
+                return run.EndTime.HasValue && (now - run.EndTime.Value) > completedRunRetention;
+            })
+            .Select(pair => pair.Key)
+            .ToList();
+
+        foreach (var runId in staleRuns)
+        {
+            runs.TryRemove(runId, out _);
+        }
+
+        // Trim by count if still exceeds limit
         var completedEntries = runs
             .Where(pair => getRun(pair.Value).EndTime is not null)
             .OrderBy(pair => getRun(pair.Value).EndTime)

@@ -1,13 +1,15 @@
 using System.Text.Json;
+using ToolHub.App.Configuration;
 using ToolHub.App.Models;
+using ToolHub.App.Validation;
 
 namespace ToolHub.App;
 
 public sealed class ToolRegistry : IToolRegistry
 {
-    private static readonly TimeSpan MinReloadInterval = TimeSpan.FromSeconds(1);
-
+    private readonly ToolRegistryOptions _options;
     private readonly ToolRegistryFileStore _fileStore;
+    private readonly IValidator<ToolDefinition> _validator;
     private readonly object _syncRoot = new();
 
     private DateTime _lastLoadedUtc = DateTime.MinValue;
@@ -15,7 +17,18 @@ public sealed class ToolRegistry : IToolRegistry
     private List<ToolDefinition> _tools = new();
 
     public ToolRegistry(string toolsFilePath, JsonSerializerOptions jsonOptions)
+        : this(toolsFilePath, jsonOptions, new ToolRegistryOptions(), new ToolDefinitionValidator())
     {
+    }
+
+    public ToolRegistry(
+        string toolsFilePath,
+        JsonSerializerOptions jsonOptions,
+        ToolRegistryOptions options,
+        IValidator<ToolDefinition> validator)
+    {
+        _options = options;
+        _validator = validator;
         _fileStore = new ToolRegistryFileStore(toolsFilePath, jsonOptions);
 
         _fileStore.EnsureExists();
@@ -25,9 +38,11 @@ public sealed class ToolRegistry : IToolRegistry
     public IReadOnlyList<ToolItem> GetTools()
     {
         Reload();
+
         lock (_syncRoot)
         {
             var baseDirectory = _fileStore.GetBaseDirectory();
+            // Create defensive copy to prevent modification of internal list
             return _tools
                 .Select(tool => ToolRegistryMapper.BuildToolView(tool, baseDirectory))
                 .ToList();
@@ -51,13 +66,18 @@ public sealed class ToolRegistry : IToolRegistry
     {
         lock (_syncRoot)
         {
-            var registryFile = _fileStore.Read();
             var candidate = ToolRegistryMapper.NormalizeDefinition(source);
 
-            if (string.IsNullOrWhiteSpace(candidate.Id))
+            // Validate input
+            var validationResult = _validator.Validate(candidate);
+            if (!validationResult.IsValid)
             {
-                throw new InvalidOperationException(ToolErrorMessages.ToolIdRequired);
+                throw new InvalidOperationException(
+                    $"Tool validation failed: {validationResult}"
+                );
             }
+
+            var registryFile = _fileStore.Read();
 
             var duplicate = registryFile.Tools.Any(item =>
                 string.Equals(item.Id?.Trim(), candidate.Id, StringComparison.OrdinalIgnoreCase)
@@ -91,13 +111,18 @@ public sealed class ToolRegistry : IToolRegistry
     {
         lock (_syncRoot)
         {
-            var registryFile = _fileStore.Read();
             var candidate = ToolRegistryMapper.NormalizeDefinition(source);
 
-            if (string.IsNullOrWhiteSpace(candidate.Id))
+            // Validate input
+            var validationResult = _validator.Validate(candidate);
+            if (!validationResult.IsValid)
             {
-                throw new InvalidOperationException(ToolErrorMessages.ToolIdRequired);
+                throw new InvalidOperationException(
+                    $"Tool validation failed: {validationResult}"
+                );
             }
+
+            var registryFile = _fileStore.Read();
 
             var existingIndex = registryFile.Tools.FindIndex(item =>
                 string.Equals(item.Id?.Trim(), candidate.Id, StringComparison.OrdinalIgnoreCase)
@@ -168,10 +193,12 @@ public sealed class ToolRegistry : IToolRegistry
 
     private void Reload(bool force = false)
     {
+        var now = DateTime.UtcNow;
+
         lock (_syncRoot)
         {
-            var now = DateTime.UtcNow;
-            if (!force && (now - _lastCheckedUtc) < MinReloadInterval)
+            // Check if reload is needed before acquiring expensive I/O operations
+            if (!force && (now - _lastCheckedUtc) < _options.MinReloadInterval)
             {
                 return;
             }
@@ -192,6 +219,7 @@ public sealed class ToolRegistry : IToolRegistry
             }
 
             var parsed = _fileStore.Read();
+            // Replace entire list atomically to ensure thread-safe reads
             _tools = parsed.Tools
                 .Select(ToolRegistryMapper.NormalizeDefinition)
                 .ToList();

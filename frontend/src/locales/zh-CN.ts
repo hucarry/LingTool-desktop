@@ -309,4 +309,10 @@ export const zhCNMessages = {
   'settings.diagnosticsExport': '导出诊断包',
   'settings.diagnosticsExporting': '正在导出...',
   'settings.diagnosticsExported': '诊断包已导出',
+
+  'error.boundary.title': '应用遇到错误',
+  'error.boundary.message': '很抱歉，应用遇到了一个意外的错误。您可以尝试重新加载或重置应用。',
+  'error.boundary.details': '查看错误详情',
+  'error.boundary.reload': '重新加载',
+  'error.boundary.reset': '重置应用',
 } as const satisfies Record<string, string>;

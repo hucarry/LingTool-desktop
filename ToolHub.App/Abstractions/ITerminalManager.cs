@@ -16,13 +16,15 @@ public interface ITerminalManager : IDisposable
     /// <param name="cwd">默认工作目录。</param>
     /// <param name="toolType">若随带启动工具，指定工具类型。</param>
     /// <param name="runtimePath">环境解释器路径。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>返回创建成功的终端会话概要信息。</returns>
     Task<TerminalInfo> StartTerminalAsync(
         string? title = null,
         string? shell = null,
         string? cwd = null,
         string? toolType = null,
-        string? runtimePath = null
+        string? runtimePath = null,
+        CancellationToken cancellationToken = default
     );
 
     /// <summary>
@@ -30,8 +32,9 @@ public interface ITerminalManager : IDisposable
     /// </summary>
     /// <param name="terminalId">终端唯一 ID。</param>
     /// <param name="data">输入的原始字符数据。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>若输入发送成功返回 true，否则返回 false。</returns>
-    Task<bool> SendInputAsync(string terminalId, string data);
+    Task<bool> SendInputAsync(string terminalId, string data, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 调整终端界面视口的大小列数和行数。
@@ -47,10 +50,12 @@ public interface ITerminalManager : IDisposable
     /// <param name="terminalId">终端 ID。若为空或不存在，则自动新建一个终端会话。</param>
     /// <param name="tool">执行工具实体。</param>
     /// <param name="resolvedCommand">解析得到的命令参数对象。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     Task RunToolInTerminalAsync(
         string? terminalId,
         RunnableTool tool,
-        ResolvedRunCommand resolvedCommand
+        ResolvedRunCommand resolvedCommand,
+        CancellationToken cancellationToken = default
     );
 
     /// <summary>
