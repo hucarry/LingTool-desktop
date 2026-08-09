@@ -3,7 +3,9 @@ using ToolHub.App.Models;
 
 namespace ToolHub.App;
 
-internal sealed class PythonMessageHandlers(IPythonPackageService pythonPackageService) : IMessageRouteRegistrar
+internal sealed class PythonMessageHandlers(
+    IPythonPackageService pythonPackageService,
+    BackgroundTaskSupervisor backgroundTasks) : IMessageRouteRegistrar
 {
     public void Register(IDictionary<string, MessageHandler> handlers)
     {
@@ -31,18 +33,21 @@ internal sealed class PythonMessageHandlers(IPythonPackageService pythonPackageS
     private void HandleGetPythonPackages(MessageContext context, string rawMessage)
     {
         var request = JsonSerializer.Deserialize<GetPythonPackagesRequest>(rawMessage, context.JsonOptions);
-        _ = Task.Run(async () =>
-        {
-            try
+        backgroundTasks.TryRun(
+            "python-package-list",
+            async cancellationToken =>
             {
-                var result = await pythonPackageService.GetInstalledPackagesAsync(request?.PythonPath);
+                var result = await pythonPackageService.GetInstalledPackagesAsync(
+                    request?.PythonPath,
+                    cancellationToken
+                );
                 context.SendMessage(new PythonPackagesMessage(result.PythonPath, result.Packages));
-            }
-            catch (Exception ex)
-            {
-                context.SendMessage(new ErrorMessage(PythonErrorMessages.FailedToReadInstalledPythonPackages, ex.Message));
-            }
-        });
+            },
+            ex => context.SendMessage(new ErrorMessage(
+                PythonErrorMessages.FailedToReadInstalledPythonPackages,
+                ex.Message
+            ))
+        );
     }
 
     private void HandleInstallPythonPackage(MessageContext context, string rawMessage)
@@ -50,16 +55,19 @@ internal sealed class PythonMessageHandlers(IPythonPackageService pythonPackageS
         var request = JsonSerializer.Deserialize<InstallPythonPackageRequest>(rawMessage, context.JsonOptions);
         if (request is null || string.IsNullOrWhiteSpace(request.PackageName))
         {
-            context.SendMessage(new ErrorMessage(BridgeErrorMessages.InstallPythonPackageMissingPackageName));
+            context.SendMessage(new ErrorMessage(
+                BridgeErrorMessages.InstallPythonPackageMissingPackageName,
+                code: BridgeErrorCodes.InvalidRequest
+            ));
             return;
         }
 
-        _ = Task.Run(async () =>
-        {
-            var pythonForStatus = request.PythonPath ?? "python";
-
-            try
+        backgroundTasks.TryRun(
+            "python-package-install",
+            async cancellationToken =>
             {
+                var pythonForStatus = request.PythonPath ?? "python";
+
                 context.SendMessage(new PythonPackageInstallStatusMessage(
                     request.PackageName,
                     PythonPackageActions.Install,
@@ -69,7 +77,8 @@ internal sealed class PythonMessageHandlers(IPythonPackageService pythonPackageS
 
                 var result = await pythonPackageService.InstallPackageAsync(
                     request.PythonPath,
-                    request.PackageName
+                    request.PackageName,
+                    cancellationToken
                 );
 
                 context.SendMessage(new PythonPackageInstallStatusMessage(
@@ -82,12 +91,16 @@ internal sealed class PythonMessageHandlers(IPythonPackageService pythonPackageS
 
                 if (result.Success)
                 {
-                    var packageResult = await pythonPackageService.GetInstalledPackagesAsync(result.PythonPath);
+                    var packageResult = await pythonPackageService.GetInstalledPackagesAsync(
+                        result.PythonPath,
+                        cancellationToken
+                    );
                     context.SendMessage(new PythonPackagesMessage(packageResult.PythonPath, packageResult.Packages));
                 }
-            }
-            catch (Exception ex)
+            },
+            ex =>
             {
+                var pythonForStatus = request.PythonPath ?? "python";
                 context.SendMessage(new PythonPackageInstallStatusMessage(
                     request.PackageName,
                     PythonPackageActions.Install,
@@ -96,7 +109,7 @@ internal sealed class PythonMessageHandlers(IPythonPackageService pythonPackageS
                     ex.Message
                 ));
             }
-        });
+        );
     }
 
     private void HandleUninstallPythonPackage(MessageContext context, string rawMessage)
@@ -104,16 +117,19 @@ internal sealed class PythonMessageHandlers(IPythonPackageService pythonPackageS
         var request = JsonSerializer.Deserialize<UninstallPythonPackageRequest>(rawMessage, context.JsonOptions);
         if (request is null || string.IsNullOrWhiteSpace(request.PackageName))
         {
-            context.SendMessage(new ErrorMessage(BridgeErrorMessages.UninstallPythonPackageMissingPackageName));
+            context.SendMessage(new ErrorMessage(
+                BridgeErrorMessages.UninstallPythonPackageMissingPackageName,
+                code: BridgeErrorCodes.InvalidRequest
+            ));
             return;
         }
 
-        _ = Task.Run(async () =>
-        {
-            var pythonForStatus = request.PythonPath ?? "python";
-
-            try
+        backgroundTasks.TryRun(
+            "python-package-uninstall",
+            async cancellationToken =>
             {
+                var pythonForStatus = request.PythonPath ?? "python";
+
                 context.SendMessage(new PythonPackageInstallStatusMessage(
                     request.PackageName,
                     PythonPackageActions.Uninstall,
@@ -123,7 +139,8 @@ internal sealed class PythonMessageHandlers(IPythonPackageService pythonPackageS
 
                 var result = await pythonPackageService.UninstallPackageAsync(
                     request.PythonPath,
-                    request.PackageName
+                    request.PackageName,
+                    cancellationToken
                 );
 
                 context.SendMessage(new PythonPackageInstallStatusMessage(
@@ -136,12 +153,16 @@ internal sealed class PythonMessageHandlers(IPythonPackageService pythonPackageS
 
                 if (result.Success)
                 {
-                    var packageResult = await pythonPackageService.GetInstalledPackagesAsync(result.PythonPath);
+                    var packageResult = await pythonPackageService.GetInstalledPackagesAsync(
+                        result.PythonPath,
+                        cancellationToken
+                    );
                     context.SendMessage(new PythonPackagesMessage(packageResult.PythonPath, packageResult.Packages));
                 }
-            }
-            catch (Exception ex)
+            },
+            ex =>
             {
+                var pythonForStatus = request.PythonPath ?? "python";
                 context.SendMessage(new PythonPackageInstallStatusMessage(
                     request.PackageName,
                     PythonPackageActions.Uninstall,
@@ -150,6 +171,6 @@ internal sealed class PythonMessageHandlers(IPythonPackageService pythonPackageS
                     ex.Message
                 ));
             }
-        });
+        );
     }
 }

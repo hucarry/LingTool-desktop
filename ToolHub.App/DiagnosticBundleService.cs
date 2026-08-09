@@ -23,8 +23,11 @@ internal sealed class DiagnosticBundleService : IDiagnosticBundleService
         _logger = logger ?? NullLogger<DiagnosticBundleService>.Instance;
     }
 
-    public DiagnosticBundleResult Export(string? outputDirectory = null)
+    public DiagnosticBundleResult Export(
+        string? outputDirectory = null,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var targetDirectory = ResolveOutputDirectory(outputDirectory);
         Directory.CreateDirectory(targetDirectory);
 
@@ -47,19 +50,31 @@ internal sealed class DiagnosticBundleService : IDiagnosticBundleService
         var entryCount = 0;
         using var archive = ZipFile.Open(bundlePath, ZipArchiveMode.Create);
 
-        entryCount += AddJsonEntry(archive, "manifest/host-info.json", BuildHostInfo());
-        entryCount += TryAddFile(archive, _toolsFilePath, "config/tools.json");
+        entryCount += AddJsonEntry(
+            archive,
+            "manifest/host-info.json",
+            BuildHostInfo(),
+            cancellationToken
+        );
+        entryCount += TryAddFile(archive, _toolsFilePath, "config/tools.json", cancellationToken);
         entryCount += TryAddFile(
             archive,
             Path.Combine(AppContext.BaseDirectory, "startup-error.log"),
-            "logs/startup-error.log"
+            "logs/startup-error.log",
+            cancellationToken
         );
         entryCount += TryAddFile(
             archive,
             Path.Combine(AppContext.BaseDirectory, "release-manifest.txt"),
-            "release/release-manifest.txt"
+            "release/release-manifest.txt",
+            cancellationToken
         );
-        entryCount += TryAddDirectory(archive, AppLogging.ResolveLogDirectory(), "logs/runtime");
+        entryCount += TryAddDirectory(
+            archive,
+            AppLogging.ResolveLogDirectory(),
+            "logs/runtime",
+            cancellationToken
+        );
 
         _logger.LogInformation(
             "Diagnostic bundle exported successfully. BundlePath={BundlePath} EntryCount={EntryCount}",
@@ -112,8 +127,13 @@ internal sealed class DiagnosticBundleService : IDiagnosticBundleService
         };
     }
 
-    private static int AddJsonEntry(ZipArchive archive, string entryName, object payload)
+    private static int AddJsonEntry(
+        ZipArchive archive,
+        string entryName,
+        object payload,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
         using var stream = entry.Open();
         JsonSerializer.Serialize(
@@ -127,7 +147,11 @@ internal sealed class DiagnosticBundleService : IDiagnosticBundleService
         return 1;
     }
 
-    private static int TryAddDirectory(ZipArchive archive, string sourceDirectory, string entryDirectory)
+    private int TryAddDirectory(
+        ZipArchive archive,
+        string sourceDirectory,
+        string entryDirectory,
+        CancellationToken cancellationToken)
     {
         if (!Directory.Exists(sourceDirectory))
         {
@@ -137,21 +161,44 @@ internal sealed class DiagnosticBundleService : IDiagnosticBundleService
         var entryCount = 0;
         foreach (var filePath in Directory.GetFiles(sourceDirectory, "*", SearchOption.TopDirectoryOnly))
         {
-            entryCount += TryAddFile(archive, filePath, $"{entryDirectory}/{Path.GetFileName(filePath)}");
+            entryCount += TryAddFile(
+                archive,
+                filePath,
+                $"{entryDirectory}/{Path.GetFileName(filePath)}",
+                cancellationToken
+            );
         }
 
         return entryCount;
     }
 
-    private static int TryAddFile(ZipArchive archive, string sourcePath, string entryName)
+    private int TryAddFile(
+        ZipArchive archive,
+        string sourcePath,
+        string entryName,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!File.Exists(sourcePath))
         {
             return 0;
         }
 
-        archive.CreateEntryFromFile(sourcePath, entryName, CompressionLevel.Optimal);
-        return 1;
+        try
+        {
+            archive.CreateEntryFromFile(sourcePath, entryName, CompressionLevel.Optimal);
+            return 1;
+        }
+        catch (IOException ex)
+        {
+            _logger.LogWarning(ex, "Skipped unreadable diagnostic file {SourcePath}.", sourcePath);
+            return 0;
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _logger.LogWarning(ex, "Skipped inaccessible diagnostic file {SourcePath}.", sourcePath);
+            return 0;
+        }
     }
 }
 

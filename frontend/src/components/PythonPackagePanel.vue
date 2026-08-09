@@ -181,8 +181,8 @@ function isRowBusy(name: string): boolean {
           ></div>
           <table
             v-for="(col, index) in packageColumns"
-            :key="index"
             v-show="col.length > 0"
+            :key="index"
             class="min-w-full border-collapse text-sm"
           >
             <thead class="sticky top-0 z-10 bg-editor text-left text-xs font-semibold text-muted">

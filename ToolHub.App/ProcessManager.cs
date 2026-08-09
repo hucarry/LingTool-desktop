@@ -102,7 +102,9 @@ public sealed class ProcessManager : IProcessManager
         return ProcessRunUtilities.CloneRun(run);
     }
 
-    public async Task<bool> StopRunAsync(string runId)
+    public async Task<bool> StopRunAsync(
+        string runId,
+        CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
 
@@ -118,7 +120,7 @@ public sealed class ProcessManager : IProcessManager
 
         _logger.LogInformation("Stopping tool run {RunId}.", runId);
         context.RequestStop();
-        await ProcessKiller.KillProcessTreeAsync(context.Process);
+        await ProcessKiller.KillProcessTreeAsync(context.Process, cancellationToken);
         return true;
     }
 

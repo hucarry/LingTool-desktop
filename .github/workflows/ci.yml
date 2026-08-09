@@ -32,11 +32,15 @@ jobs:
         shell: powershell
         run: npm run lint
 
+      - name: Audit frontend dependencies
+        working-directory: frontend
+        shell: powershell
+        run: npm run audit
+
       - name: Check code formatting
         working-directory: frontend
         shell: powershell
-        run: npm run format -- --check
-        continue-on-error: true
+        run: npm run format:check
 
       - name: Run frontend tests
         working-directory: frontend
@@ -78,6 +82,9 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore
 
+      - name: Audit backend dependencies
+        run: dotnet list ToolHub.App/ToolHub.App.csproj package --vulnerable --include-transitive
+
       - name: Build backend (Debug)
         shell: powershell
         run: dotnet build ToolHub.App/ToolHub.App.csproj -c Debug --no-restore
@@ -106,7 +113,6 @@ jobs:
 
       - name: Check C# formatting
         run: dotnet format --verify-no-changes --verbosity diagnostic
-        continue-on-error: true
 
   build-release:
     name: Build Release
@@ -152,4 +158,3 @@ jobs:
           name: toolhub-win-x64-${{ github.sha }}
           path: publish/win-x64
           retention-days: 30
-

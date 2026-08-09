@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace ToolHub.App;
 
 internal sealed class AppShutdownCoordinator(
+    BackgroundTaskSupervisor backgroundTasks,
     ITerminalManager terminalManager,
     IProcessManager processManager,
     ILogger<AppShutdownCoordinator>? logger = null)
@@ -19,6 +20,15 @@ internal sealed class AppShutdownCoordinator(
         }
 
         _logger.LogInformation("Starting coordinated shutdown.");
+
+        try
+        {
+            backgroundTasks.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Background operation shutdown failed.");
+        }
 
         try
         {

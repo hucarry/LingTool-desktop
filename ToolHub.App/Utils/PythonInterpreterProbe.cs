@@ -6,10 +6,15 @@ namespace ToolHub.App.Utils;
 public static class PythonInterpreterProbe
 {
     /// <summary>TTL for cached <c>IsUsable</c> probe results.</summary>
-    private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan SuccessfulCacheTtl = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan FailedCacheTtl = TimeSpan.FromSeconds(5);
+    private const int ProbeTimeoutMs = 5000;
 
     /// <summary>Cache of normalized interpreter path to probe result and timestamp.</summary>
     private static readonly ConcurrentDictionary<string, (bool IsUsable, DateTime CheckedAtUtc)> UsabilityCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly object[] ProbeLocks = Enumerable.Range(0, 32)
+        .Select(static _ => new object())
+        .ToArray();
     private static readonly string[] DefaultCandidates =
     [
         "python",
@@ -32,14 +37,22 @@ public static class PythonInterpreterProbe
 
         // Return the cached result while it is still fresh.
         if (UsabilityCache.TryGetValue(normalized, out var cached)
-            && (DateTime.UtcNow - cached.CheckedAtUtc) < CacheTtl)
+            && IsFresh(cached))
         {
             return cached.IsUsable;
         }
 
-        var result = CheckUsability(normalized);
-        UsabilityCache[normalized] = (result, DateTime.UtcNow);
-        return result;
+        lock (GetProbeLock(normalized))
+        {
+            if (UsabilityCache.TryGetValue(normalized, out cached) && IsFresh(cached))
+            {
+                return cached.IsUsable;
+            }
+
+            var result = CheckUsability(normalized);
+            UsabilityCache[normalized] = (result, DateTime.UtcNow);
+            return result;
+        }
     }
 
     /// <summary>Runs the actual usability probe without using the cache.</summary>
@@ -199,7 +212,7 @@ public static class PythonInterpreterProbe
                 return false;
             }
 
-            if (!process.WaitForExit(1500))
+            if (!process.WaitForExit(ProbeTimeoutMs))
             {
                 try
                 {
@@ -219,6 +232,18 @@ public static class PythonInterpreterProbe
         {
             return false;
         }
+    }
+
+    private static bool IsFresh((bool IsUsable, DateTime CheckedAtUtc) cached)
+    {
+        var ttl = cached.IsUsable ? SuccessfulCacheTtl : FailedCacheTtl;
+        return (DateTime.UtcNow - cached.CheckedAtUtc) < ttl;
+    }
+
+    private static object GetProbeLock(string normalized)
+    {
+        var hash = StringComparer.OrdinalIgnoreCase.GetHashCode(normalized) & int.MaxValue;
+        return ProbeLocks[hash % ProbeLocks.Length];
     }
 
     private static bool ExistsOnPath(string command)

@@ -24,19 +24,43 @@ public sealed class MessageRouter : IMessageRouter
         if (string.IsNullOrWhiteSpace(baseMessage?.Type))
         {
             _logger.LogWarning("Rejected bridge message without type field. RawMessage={RawMessage}", rawMessage);
-            context.SendMessage(new ErrorMessage(BridgeErrorMessages.MessageMissingTypeField));
+            context.SendMessage(new ErrorMessage(
+                BridgeErrorMessages.MessageMissingTypeField,
+                code: BridgeErrorCodes.InvalidRequest,
+                operation: BridgeOperations.Application
+            ));
             return;
         }
 
         if (_handlers.TryGetValue(baseMessage.Type, out var handler))
         {
             _logger.LogDebug("Dispatching bridge message {MessageType}.", baseMessage.Type);
-            handler(context, rawMessage);
+            var routedContext = context.WithRequest(
+                baseMessage.RequestId,
+                ResolveOperation(baseMessage.Type)
+            );
+
+            try
+            {
+                handler(routedContext, rawMessage);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Bridge message {MessageType} failed.", baseMessage.Type);
+                routedContext.SendMessage(new ErrorMessage(
+                    AppErrorMessages.FailedToHandleMessage,
+                    ex.Message
+                ));
+            }
             return;
         }
 
         _logger.LogWarning("Rejected unsupported bridge message type {MessageType}.", baseMessage.Type);
-        context.SendMessage(new ErrorMessage(BridgeErrorMessages.UnsupportedMessageType(baseMessage.Type)));
+        context.SendMessage(new ErrorMessage(
+            BridgeErrorMessages.UnsupportedMessageType(baseMessage.Type),
+            code: BridgeErrorCodes.UnsupportedMessage,
+            operation: BridgeOperations.Application
+        ));
     }
 
     private static IReadOnlyDictionary<string, MessageHandler> BuildHandlers(IEnumerable<IMessageRouteRegistrar> registrars)
@@ -49,5 +73,38 @@ public sealed class MessageRouter : IMessageRouter
         }
 
         return handlers;
+    }
+
+    private static string ResolveOperation(string messageType)
+    {
+        return messageType switch
+        {
+            BridgeMessageTypes.GetTools
+                or BridgeMessageTypes.AddTool
+                or BridgeMessageTypes.UpdateTool
+                or BridgeMessageTypes.DeleteTools
+                or BridgeMessageTypes.OpenUrlTool => BridgeOperations.ToolCatalog,
+            BridgeMessageTypes.RunTool
+                or BridgeMessageTypes.RunToolInTerminal
+                or BridgeMessageTypes.StopRun
+                or BridgeMessageTypes.GetRuns => BridgeOperations.ToolExecution,
+            BridgeMessageTypes.BrowsePython
+                or BridgeMessageTypes.BrowseFile
+                or BridgeMessageTypes.GetPythonPackages
+                or BridgeMessageTypes.InstallPythonPackage
+                or BridgeMessageTypes.UninstallPythonPackage => BridgeOperations.PythonPackages,
+            BridgeMessageTypes.GetTerminals
+                or BridgeMessageTypes.StartTerminal
+                or BridgeMessageTypes.TerminalInput
+                or BridgeMessageTypes.TerminalResize
+                or BridgeMessageTypes.StopTerminal => BridgeOperations.Terminal,
+            BridgeMessageTypes.ExportDiagnosticBundle => BridgeOperations.Diagnostics,
+            BridgeMessageTypes.GetAiSettings
+                or BridgeMessageTypes.SaveAiSettings
+                or BridgeMessageTypes.TestAiConnection
+                or BridgeMessageTypes.TestAiModel => BridgeOperations.AiSettings,
+            BridgeMessageTypes.SendAiChat => BridgeOperations.AiChat,
+            _ => BridgeOperations.Application
+        };
     }
 }

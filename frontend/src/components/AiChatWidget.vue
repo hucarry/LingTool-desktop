@@ -179,8 +179,9 @@ async function handleSendFromInput() {
         isTyping.value = false;
       }
     );
-  } catch (err: any) {
-    appendMessage(aiId, t('aiChat.errorFormat', { error: err.message }));
+  } catch (err: unknown) {
+    const errorMessage = err instanceof Error ? err.message : String(err);
+    appendMessage(aiId, t('aiChat.errorFormat', { error: errorMessage }));
     scrollToBottom();
     isTyping.value = false;
   }

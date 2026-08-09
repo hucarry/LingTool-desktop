@@ -1,5 +1,9 @@
 import type { BackMessage, FrontMessage } from '../types';
-import { BRIDGE_MESSAGE_TYPES } from '../types/bridgeMessageTypes';
+import {
+  BRIDGE_ERROR_CODES,
+  BRIDGE_MESSAGE_TYPES,
+  BRIDGE_OPERATIONS,
+} from '../types/bridgeMessageTypes';
 
 type MessageListener = (message: BackMessage) => void;
 
@@ -12,8 +16,9 @@ class Bridge {
   private readonly listeners = new Set<MessageListener>();
   private initialized = false;
 
-  send(message: FrontMessage): void {
-    const payload = JSON.stringify(message);
+  send(message: FrontMessage): string {
+    const requestId = message.requestId ?? this.createRequestId();
+    const payload = JSON.stringify({ ...message, requestId });
 
     const ext = this.getExternal();
     if (ext?.sendMessage) {
@@ -26,16 +31,20 @@ class Bridge {
             type: BRIDGE_MESSAGE_TYPES.ERROR,
             message: 'UI Bridge Communication Failed',
             details: error instanceof Error ? error.message : String(error),
+            code: BRIDGE_ERROR_CODES.OPERATION_FAILED,
+            operation: BRIDGE_OPERATIONS.APPLICATION,
+            requestId,
           })
         );
       }
-      return;
+      return requestId;
     }
 
     console.warn(
       '[Bridge] window.external.sendMessage is unavailable, running in browser mode?',
       message
     );
+    return requestId;
   }
 
   onMessage(listener: MessageListener): () => void {
@@ -78,6 +87,14 @@ class Bridge {
 
   private getExternal(): PhotinoExternal | undefined {
     return (window as unknown as { external?: PhotinoExternal }).external;
+  }
+
+  private createRequestId(): string {
+    if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+      return crypto.randomUUID();
+    }
+
+    return `bridge-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   }
 }
 

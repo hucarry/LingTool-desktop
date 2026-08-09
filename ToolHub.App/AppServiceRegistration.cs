@@ -52,6 +52,7 @@ internal static class AppServiceRegistration
                 provider.GetRequiredService<ILogger<TerminalManager>>()
             )
         );
+        services.AddSingleton<BackgroundTaskSupervisor>();
         services.AddSingleton<ToolExecutionSupport>();
         services.AddSingleton<IMessageRouteRegistrar, AppMessageHandlers>();
         services.AddSingleton<IMessageRouteRegistrar, ToolCatalogMessageHandlers>();

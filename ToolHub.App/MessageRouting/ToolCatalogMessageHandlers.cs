@@ -19,7 +19,10 @@ internal sealed class ToolCatalogMessageHandlers(IToolRegistry registry) : IMess
         var request = JsonSerializer.Deserialize<AddToolRequest>(rawMessage, context.JsonOptions);
         if (request?.Tool is null)
         {
-            context.SendMessage(new ErrorMessage(BridgeErrorMessages.AddToolMissingPayload));
+            context.SendMessage(new ErrorMessage(
+                BridgeErrorMessages.AddToolMissingPayload,
+                code: BridgeErrorCodes.InvalidRequest
+            ));
             return;
         }
 
@@ -33,7 +36,10 @@ internal sealed class ToolCatalogMessageHandlers(IToolRegistry registry) : IMess
         var request = JsonSerializer.Deserialize<UpdateToolRequest>(rawMessage, context.JsonOptions);
         if (request?.Tool is null)
         {
-            context.SendMessage(new ErrorMessage(BridgeErrorMessages.UpdateToolMissingPayload));
+            context.SendMessage(new ErrorMessage(
+                BridgeErrorMessages.UpdateToolMissingPayload,
+                code: BridgeErrorCodes.InvalidRequest
+            ));
             return;
         }
 
@@ -56,7 +62,10 @@ internal sealed class ToolCatalogMessageHandlers(IToolRegistry registry) : IMess
         var request = JsonSerializer.Deserialize<OpenUrlToolRequest>(rawMessage, context.JsonOptions);
         if (request is null || string.IsNullOrWhiteSpace(request.ToolId))
         {
-            context.SendMessage(new ErrorMessage(BridgeErrorMessages.OpenUrlToolMissingToolId));
+            context.SendMessage(new ErrorMessage(
+                BridgeErrorMessages.OpenUrlToolMissingToolId,
+                code: BridgeErrorCodes.InvalidRequest
+            ));
             return;
         }
 

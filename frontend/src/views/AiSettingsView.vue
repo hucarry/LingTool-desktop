@@ -155,11 +155,11 @@ function testConnection() {
           </p>
         </div>
         <button
-          @click="isCloudModelEnabled = !isCloudModelEnabled"
           class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
           :class="isCloudModelEnabled ? 'bg-accent' : 'bg-border/60'"
           role="switch"
           :aria-checked="isCloudModelEnabled"
+          @click="isCloudModelEnabled = !isCloudModelEnabled"
         >
           <span
             class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
@@ -181,10 +181,10 @@ function testConnection() {
               class="w-full flex-1"
             />
             <UiButton
-              @click="saveCurrentApiBase"
               :disabled="!apiBase.trim() || savedApiBases.includes(apiBase.trim())"
               variant="primary"
               class="shrink-0 whitespace-nowrap px-4 bg-accent/90 hover:bg-accent text-white shadow-sm border border-accent/20"
+              @click="saveCurrentApiBase"
             >
               添加为常用
             </UiButton>
@@ -197,19 +197,19 @@ function testConnection() {
             <span
               v-for="url in savedApiBases"
               :key="url"
-              @click="apiBase = url"
               class="inline-flex items-center gap-1.5 px-3 py-1 text-[0.8rem] rounded-md border cursor-pointer transition-colors shadow-xs"
               :class="
                 apiBase === url
                   ? 'bg-accent/15 text-accent border-accent/30'
                   : 'bg-editor border-border/60 text-muted hover:text-foreground hover:bg-hovered'
               "
+              @click="apiBase = url"
             >
               {{ url.replace('https://', '') }}
               <button
-                @click.stop="removeApiBase(url)"
                 class="ml-0.5 mt-[1px] opacity-40 hover:opacity-100 hover:text-danger hover:bg-danger/20 rounded-full w-4 h-4 flex items-center justify-center transition-all"
                 title="删除此常用地址"
+                @click.stop="removeApiBase(url)"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -261,9 +261,9 @@ function testConnection() {
               class="flex-1"
             />
             <UiButton
-              @click="testSpecificModel"
               :disabled="isTestingModel || !model"
               variant="primary"
+              @click="testSpecificModel"
             >
               {{ isTestingModel ? '正在向大模型发消息...' : '测试当前模型 (Test Prompt)' }}
             </UiButton>
@@ -295,9 +295,9 @@ function testConnection() {
 
         <div class="flex items-center gap-3">
           <UiButton
-            @click="testConnection"
             :disabled="isTesting"
             :variant="isTesting ? 'default' : 'primary'"
+            @click="testConnection"
           >
             {{ isTesting ? '正在嗅探云端信息...' : '开始探测可用大模型库' }}
           </UiButton>
@@ -335,8 +335,8 @@ function testConnection() {
                         ? 'bg-accent text-white shadow-sm'
                         : 'text-muted hover:text-foreground hover:bg-hovered'
                     "
-                    @click="activeCategoryTab = cat"
                     type="button"
+                    @click="activeCategoryTab = cat"
                   >
                     {{ cat }}
                   </button>
@@ -363,8 +363,8 @@ function testConnection() {
                   class="flex flex-col gap-4"
                 >
                   <h4
-                    class="text-[0.85rem] font-bold text-accent px-1"
                     v-if="activeCategoryTab === '全部' && Object.keys(categoryObj).length > 0"
+                    class="text-[0.85rem] font-bold text-accent px-1"
                   >
                     {{ categoryName }}
                   </h4>
@@ -383,10 +383,10 @@ function testConnection() {
                         v-for="m in modelsList"
                         :key="m"
                         class="group relative px-2.5 py-1.5 bg-editor border border-border/80 text-foreground rounded-md shadow-sm hover:border-accent hover:text-accent hover:shadow-accent/20 transition-all active:scale-95 text-left flex items-center gap-1.5"
-                        @click="model = m"
-                        @dblclick="copyToClipboard(m)"
                         type="button"
                         :title="'名字: ' + m + '\n单击：应用为当前模型\n双击：复制模型名称'"
+                        @click="model = m"
+                        @dblclick="copyToClipboard(m)"
                       >
                         <span
                           v-if="model === m"

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ToolHub.App;
 using ToolHub.App.Models;
 
@@ -61,6 +62,32 @@ public sealed class MessageRouterTests
 
         var error = Assert.IsType<ErrorMessage>(sent.Single());
         Assert.Equal(BridgeErrorMessages.UnsupportedMessageType("unknown"), error.Message);
+    }
+
+    [Fact]
+    public void Dispatch_ShouldCorrelateResponseAndAttachOperationToErrors()
+    {
+        var sent = new List<object>();
+        var router = new MessageRouter([new TestRegistrar(BridgeMessageTypes.AddTool, static (context, _) =>
+        {
+            context.SendMessage(new ErrorMessage("catalog failed"));
+        })]);
+        var context = new MessageContext(
+            sent.Add,
+            static _ => null,
+            static (_, _, _) => null,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        );
+
+        router.Dispatch(
+            context,
+            """{"type":"addTool","requestId":"request-123"}"""
+        );
+
+        var response = Assert.IsType<JsonObject>(sent.Single());
+        Assert.Equal("request-123", response["requestId"]?.GetValue<string>());
+        Assert.Equal(BridgeOperations.ToolCatalog, response["operation"]?.GetValue<string>());
+        Assert.Equal(BridgeErrorCodes.OperationFailed, response["code"]?.GetValue<string>());
     }
 
     private sealed class TestRegistrar(string type, MessageHandler handler) : IMessageRouteRegistrar

@@ -118,12 +118,6 @@ public sealed class ToolDefinitionValidator : IValidator<ToolDefinition>
             result.AddError($"Path must be less than {MaxPathLength} characters.");
         }
 
-        // Check for path traversal attacks
-        if (tool.Path.Contains("..", StringComparison.Ordinal))
-        {
-            result.AddError("Path contains invalid traversal sequence (..).");
-        }
-
         // URL validation
         if (string.Equals(tool.Type, ToolTypes.Url, StringComparison.OrdinalIgnoreCase))
         {
@@ -150,11 +144,6 @@ public sealed class ToolDefinitionValidator : IValidator<ToolDefinition>
             result.AddError($"Runtime path must be less than {MaxPathLength} characters.");
         }
 
-        // Check for path traversal
-        if (tool.RuntimePath.Contains("..", StringComparison.Ordinal))
-        {
-            result.AddError("Runtime path contains invalid traversal sequence (..).");
-        }
     }
 
     private static void ValidateCwd(ToolDefinition tool, ValidationResult result)
@@ -169,11 +158,6 @@ public sealed class ToolDefinitionValidator : IValidator<ToolDefinition>
             result.AddError($"Working directory must be less than {MaxPathLength} characters.");
         }
 
-        // Check for path traversal
-        if (tool.Cwd.Contains("..", StringComparison.Ordinal))
-        {
-            result.AddError("Working directory contains invalid traversal sequence (..).");
-        }
     }
 
     private static void ValidateDescription(ToolDefinition tool, ValidationResult result)

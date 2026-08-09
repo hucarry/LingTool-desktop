@@ -22,6 +22,7 @@ import type {
   ToolsMessage,
   ToolUpdatedMessage,
 } from '../../types';
+import { BRIDGE_ERROR_CODES, BRIDGE_OPERATIONS } from '../../types/bridgeMessageTypes';
 
 type TranslateFn = (key: string, params?: Record<string, string | number>) => string;
 
@@ -73,6 +74,7 @@ export interface BridgeMessageHandlerDependencies {
     handleModelTested(message: AiModelTestedMessage): void;
     handleChatChunk(message: AiChatChunkMessage): void;
     handleChatCompleted(message: AiChatCompletedMessage): void;
+    handleOperationError(): void;
   };
   notifications: {
     error(message: string): void;
@@ -125,7 +127,15 @@ function createAiHandlers(
 function createAppHandlers(
   dependencies: BridgeMessageHandlerDependencies
 ): Pick<BridgeMessageHandlerMap, 'appDefaults' | 'diagnosticBundleExported' | 'error'> {
-  const { settingsStore, toolsStore, pythonStore, terminalsStore, notifications, t } = dependencies;
+  const {
+    settingsStore,
+    toolsStore,
+    pythonStore,
+    terminalsStore,
+    aiSettingsStore,
+    notifications,
+    t,
+  } = dependencies;
 
   return {
     appDefaults(message: AppDefaultsMessage) {
@@ -140,17 +150,30 @@ function createAppHandlers(
     },
 
     error(message: ErrorMessage) {
-      toolsStore.resetBusyStates();
-      pythonStore.resetBusyState();
-      settingsStore.failDiagnosticExport();
+      switch (message.operation) {
+        case BRIDGE_OPERATIONS.TOOL_CATALOG:
+          toolsStore.resetBusyStates();
+          break;
+        case BRIDGE_OPERATIONS.PYTHON_PACKAGES:
+          pythonStore.resetBusyState();
+          break;
+        case BRIDGE_OPERATIONS.DIAGNOSTICS:
+          settingsStore.failDiagnosticExport();
+          break;
+        case BRIDGE_OPERATIONS.AI_SETTINGS:
+          aiSettingsStore.handleOperationError();
+          break;
+        default:
+          break;
+      }
 
-      if (message.message.includes('Terminal not found or not running')) {
+      if (message.code === BRIDGE_ERROR_CODES.TERMINAL_UNAVAILABLE) {
         terminalsStore.fetchTerminals();
         notifications.warning(t('terminal.currentUnavailable'));
         return;
       }
 
-      if (message.message.includes('Failed to start terminal')) {
+      if (message.code === BRIDGE_ERROR_CODES.TERMINAL_START_FAILED) {
         terminalsStore.handleTerminalStartFailed();
       }
 

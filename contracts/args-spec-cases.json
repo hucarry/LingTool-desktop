@@ -1,0 +1,60 @@
+{
+  "cases": [
+    {
+      "name": "structured path preserves spaces",
+      "argsTemplate": "",
+      "argsSpec": {
+        "version": 1,
+        "fields": [
+          { "name": "input", "kind": "path", "required": true, "options": [] }
+        ],
+        "argv": [
+          { "kind": "literal", "value": "--input" },
+          { "kind": "field", "field": "input", "omitWhenEmpty": false }
+        ]
+      },
+      "values": { "input": "D:/data/a file.txt" },
+      "expected": ["--input", "D:/data/a file.txt"]
+    },
+    {
+      "name": "defaults and boolean switches",
+      "argsTemplate": "",
+      "argsSpec": {
+        "version": 1,
+        "fields": [
+          { "name": "format", "kind": "select", "defaultValue": "json", "options": [] },
+          { "name": "verbose", "kind": "flag", "defaultValue": "false", "options": [] }
+        ],
+        "argv": [
+          { "kind": "literal", "value": "--format" },
+          { "kind": "field", "field": "format", "omitWhenEmpty": false },
+          { "kind": "switch", "field": "verbose", "whenTrue": "--verbose" }
+        ]
+      },
+      "values": { "verbose": "true" },
+      "expected": ["--format", "json", "--verbose"]
+    },
+    {
+      "name": "legacy inline placeholder",
+      "argsTemplate": "--name {name} --pair={pair}",
+      "argsSpec": null,
+      "values": { "name": "demo", "pair": "42" },
+      "expected": ["--name", "demo", "--pair=42"]
+    },
+    {
+      "name": "empty optional field is omitted",
+      "argsTemplate": "",
+      "argsSpec": {
+        "version": 1,
+        "fields": [
+          { "name": "output", "kind": "text", "options": [] }
+        ],
+        "argv": [
+          { "kind": "field", "field": "output", "prefix": "--output=", "omitWhenEmpty": true }
+        ]
+      },
+      "values": { "output": "" },
+      "expected": []
+    }
+  ]
+}

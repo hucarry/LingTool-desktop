@@ -78,23 +78,26 @@ internal static class ProcessRunUtilities
         ConcurrentDictionary<string, TContext> runs,
         Func<TContext, RunInfo> getRun,
         int maxCompletedRunHistory,
-        TimeSpan completedRunRetention)
+        TimeSpan completedRunRetention = default)
     {
         var now = DateTimeOffset.UtcNow;
 
         // Remove stale completed runs (older than retention threshold)
-        var staleRuns = runs
-            .Where(pair =>
-            {
-                var run = getRun(pair.Value);
-                return run.EndTime.HasValue && (now - run.EndTime.Value) > completedRunRetention;
-            })
-            .Select(pair => pair.Key)
-            .ToList();
-
-        foreach (var runId in staleRuns)
+        if (completedRunRetention > TimeSpan.Zero)
         {
-            runs.TryRemove(runId, out _);
+            var staleRuns = runs
+                .Where(pair =>
+                {
+                    var run = getRun(pair.Value);
+                    return run.EndTime.HasValue && (now - run.EndTime.Value) > completedRunRetention;
+                })
+                .Select(pair => pair.Key)
+                .ToList();
+
+            foreach (var runId in staleRuns)
+            {
+                runs.TryRemove(runId, out _);
+            }
         }
 
         // Trim by count if still exceeds limit

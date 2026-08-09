@@ -355,10 +355,16 @@ public sealed class AiChatCompletedMessage
 
 public sealed class ErrorMessage
 {
-    public ErrorMessage(string message, object? details = null)
+    public ErrorMessage(
+        string message,
+        object? details = null,
+        string code = BridgeErrorCodes.OperationFailed,
+        string? operation = null)
     {
         Message = message;
         Details = details;
+        Code = code;
+        Operation = operation;
     }
 
     public string Type { get; } = BridgeMessageTypes.Error;
@@ -366,4 +372,15 @@ public sealed class ErrorMessage
     public string Message { get; }
 
     public object? Details { get; }
+
+    public string Code { get; }
+
+    public string? Operation { get; }
+
+    internal ErrorMessage WithOperation(string? operation)
+    {
+        return string.IsNullOrWhiteSpace(operation)
+            ? this
+            : new ErrorMessage(Message, Details, Code, operation);
+    }
 }

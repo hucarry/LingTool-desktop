@@ -3,6 +3,8 @@ namespace ToolHub.App.Models;
 public class IncomingMessage
 {
     public string Type { get; set; } = string.Empty;
+
+    public string RequestId { get; set; } = string.Empty;
 }
 
 public sealed class RunToolRequest : IncomingMessage
@@ -158,7 +160,5 @@ public sealed class TestAiModelRequest : IncomingMessage
 
 public sealed class SendAiChatRequest : IncomingMessage
 {
-    public string RequestId { get; set; } = string.Empty;
-
     public List<AiChatMessage>? Messages { get; set; }
 }

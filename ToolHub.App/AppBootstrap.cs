@@ -112,8 +112,8 @@ internal static class AppBootstrap
             AppWindowFactory.TryApplyWindowIcon(window);
             window.WaitForClose();
             logger.LogInformation("Main window closed. Shutting down host.");
+            window = null;
             shutdownCoordinator.Shutdown();
-            Environment.Exit(0);
         }
         catch (Exception ex)
         {

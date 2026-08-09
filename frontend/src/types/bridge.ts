@@ -12,6 +12,8 @@ import type {
 } from './models';
 import {
   BRIDGE_MESSAGE_TYPES,
+  type BridgeErrorCode,
+  type BridgeOperation,
   type FileSelectionPurpose,
   type LogChannel,
   type PythonPackageAction,
@@ -166,7 +168,7 @@ export interface StopTerminalRequest {
   terminalId: string;
 }
 
-export type FrontMessage =
+type FrontMessagePayload =
   | GetAppDefaultsRequest
   | ExportDiagnosticBundleRequest
   | GetAiSettingsRequest
@@ -193,6 +195,10 @@ export type FrontMessage =
   | TerminalInputRequest
   | TerminalResizeRequest
   | StopTerminalRequest;
+
+export type FrontMessage = FrontMessagePayload & {
+  requestId?: string;
+};
 
 export interface ToolsMessage {
   type: typeof BRIDGE_MESSAGE_TYPES.TOOLS;
@@ -226,6 +232,8 @@ export interface ErrorMessage {
   type: typeof BRIDGE_MESSAGE_TYPES.ERROR;
   message: string;
   details?: unknown;
+  code: BridgeErrorCode;
+  operation?: BridgeOperation;
 }
 
 export interface PythonSelectedMessage {
@@ -340,7 +348,7 @@ export interface AiChatCompletedMessage {
   message?: string;
 }
 
-export type BackMessage =
+type BackMessagePayload =
   | AppDefaultsMessage
   | DiagnosticBundleExportedMessage
   | AiSettingsMessage
@@ -366,3 +374,7 @@ export type BackMessage =
   | TerminalOutputMessage
   | TerminalStatusMessage
   | ErrorMessage;
+
+export type BackMessage = BackMessagePayload & {
+  requestId?: string;
+};

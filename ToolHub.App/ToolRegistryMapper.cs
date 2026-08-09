@@ -17,10 +17,10 @@ internal static class ToolRegistryMapper
 
         return new ToolDefinition
         {
-            Id = source.Id.Trim(),
-            Name = source.Name.Trim(),
+            Id = source.Id?.Trim() ?? string.Empty,
+            Name = source.Name?.Trim() ?? string.Empty,
             Type = NormalizeToolType(source.Type),
-            Path = source.Path.Trim(),
+            Path = source.Path?.Trim() ?? string.Empty,
             RuntimePath = string.IsNullOrWhiteSpace(source.RuntimePath)
                 ? (string.IsNullOrWhiteSpace(source.Python) ? null : source.Python.Trim())
                 : source.RuntimePath.Trim(),

@@ -11,10 +11,10 @@
       </details>
 
       <div class="error-actions">
-        <button @click="handleReload" class="btn-primary">
+        <button class="btn-primary" @click="handleReload">
           {{ t('error.boundary.reload') }}
         </button>
-        <button @click="handleReset" class="btn-secondary">
+        <button class="btn-secondary" @click="handleReset">
           {{ t('error.boundary.reset') }}
         </button>
       </div>

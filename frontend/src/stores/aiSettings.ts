@@ -143,6 +143,12 @@ export const useAiSettingsStore = defineStore('aiSettings', () => {
     testModelMessage.value = message.result;
   }
 
+  function handleOperationError(): void {
+    saving.value = false;
+    isTesting.value = false;
+    isTestingModel.value = false;
+  }
+
   function sendChat(
     messages: AiChatMessage[],
     onChunk: ChatCallbacks['onChunk'],
@@ -204,6 +210,7 @@ export const useAiSettingsStore = defineStore('aiSettings', () => {
     testSpecificModel,
     handleConnectionTested,
     handleModelTested,
+    handleOperationError,
     sendChat,
     handleChatChunk,
     handleChatCompleted,

@@ -175,12 +175,12 @@ function Invoke-PublishPythonBundle(
     $bundledPython = Resolve-FullPythonSource $bundledPythonSourcePath
     Write-Info "Bundled Python source: $($bundledPython.PythonExe)"
 
-    Run-Step "Bundle full Python runtime" {
+    $null = Run-Step "Bundle full Python runtime" {
         Copy-FullPythonRuntime -pythonDir $portablePythonDir -sourcePythonRoot $bundledPython.PythonRoot
     }
 
     if ($bundlePortablePip) {
-        Run-Step "Ensure pip in bundled Python" {
+        $null = Run-Step "Ensure pip in bundled Python" {
             Ensure-FullPythonPip -pythonDir $portablePythonDir -getPipScriptPath $getPipScriptPath -pipIndexUrl $portablePipIndexUrl -pipArgs $portablePipArgs
         }
     }

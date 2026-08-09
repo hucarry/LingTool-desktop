@@ -5,7 +5,8 @@ namespace ToolHub.App;
 
 internal sealed class AppMessageHandlers(
     IToolRegistry registry,
-    IDiagnosticBundleService diagnosticBundleService) : IMessageRouteRegistrar
+    IDiagnosticBundleService diagnosticBundleService,
+    BackgroundTaskSupervisor backgroundTasks) : IMessageRouteRegistrar
 {
     public void Register(IDictionary<string, MessageHandler> handlers)
     {
@@ -32,21 +33,24 @@ internal sealed class AppMessageHandlers(
     {
         var request = System.Text.Json.JsonSerializer.Deserialize<ExportDiagnosticBundleRequest>(rawMessage, context.JsonOptions);
 
-        _ = Task.Run(() =>
-        {
-            try
+        backgroundTasks.TryRun(
+            "diagnostic-export",
+            cancellationToken => Task.Run(() =>
             {
-                var result = diagnosticBundleService.Export(request?.OutputDirectory);
+                var result = diagnosticBundleService.Export(
+                    request?.OutputDirectory,
+                    cancellationToken
+                );
                 context.SendMessage(new DiagnosticBundleExportedMessage(
                     result.BundlePath,
                     result.EntryCount,
                     result.ExportedAt
                 ));
-            }
-            catch (Exception ex)
-            {
-                context.SendMessage(new ErrorMessage(AppErrorMessages.FailedToExportDiagnosticBundle, ex.Message));
-            }
-        });
+            }, cancellationToken),
+            ex => context.SendMessage(new ErrorMessage(
+                AppErrorMessages.FailedToExportDiagnosticBundle,
+                ex.Message
+            ))
+        );
     }
 }

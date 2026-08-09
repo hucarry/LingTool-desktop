@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using ToolHub.App.Utils;
 
 namespace ToolHub.App;
 
@@ -49,22 +50,37 @@ internal sealed class AiSettingsStore
                 return CreateDefaultSettings();
             }
 
-            var json = File.ReadAllText(_settingsFilePath, Encoding.UTF8);
-            var settings = JsonSerializer.Deserialize<AiSettingsStorage>(json, _jsonOptions)
-                ?? CreateDefaultSettings();
-            settings.ApiBase = NormalizeApiBase(settings.ApiBase);
-            settings.Model = settings.Model?.Trim() ?? string.Empty;
-            settings.SavedApiBases = NormalizeSavedApiBases(settings.SavedApiBases, settings.ApiBase);
-            return settings;
+            return ReadSettingsFile(_settingsFilePath);
         }
         catch (Exception ex)
         {
+            var backupPath = $"{_settingsFilePath}.bak";
+            if (File.Exists(backupPath))
+            {
+                try
+                {
+                    _logger.LogWarning(ex, "Failed to read AI settings. Recovering from backup.");
+                    var recovered = ReadSettingsFile(backupPath);
+                    SaveSettingsFile(recovered, createBackup: false);
+                    return recovered;
+                }
+                catch (Exception backupException)
+                {
+                    _logger.LogWarning(backupException, "Failed to recover AI settings backup.");
+                }
+            }
+
             _logger.LogWarning(ex, "Failed to read AI settings. Falling back to defaults.");
             return CreateDefaultSettings();
         }
     }
 
     public void SaveSettingsFile(AiSettingsStorage settings)
+    {
+        SaveSettingsFile(settings, createBackup: true);
+    }
+
+    private void SaveSettingsFile(AiSettingsStorage settings, bool createBackup)
     {
         var directory = Path.GetDirectoryName(_settingsFilePath);
         if (!string.IsNullOrWhiteSpace(directory))
@@ -77,7 +93,31 @@ internal sealed class AiSettingsStore
             WriteIndented = true
         };
         var json = JsonSerializer.Serialize(settings, writeOptions);
-        File.WriteAllText(_settingsFilePath, json, Encoding.UTF8);
+        AtomicFileWriter.WriteAllText(
+            _settingsFilePath,
+            json,
+            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            createBackup && File.Exists(_settingsFilePath) ? $"{_settingsFilePath}.bak" : null
+        );
+    }
+
+    private AiSettingsStorage ReadSettingsFile(string path)
+    {
+        var json = File.ReadAllText(path, Encoding.UTF8);
+        var settings = JsonSerializer.Deserialize<AiSettingsStorage>(json, _jsonOptions)
+            ?? throw new JsonException("AI settings root cannot be null.");
+        if (settings.SchemaVersion > 1)
+        {
+            throw new InvalidDataException(
+                $"AI settings schema version {settings.SchemaVersion} is newer than supported version 1."
+            );
+        }
+
+        settings.SchemaVersion = 1;
+        settings.ApiBase = NormalizeApiBase(settings.ApiBase);
+        settings.Model = settings.Model?.Trim() ?? string.Empty;
+        settings.SavedApiBases = NormalizeSavedApiBases(settings.SavedApiBases, settings.ApiBase);
+        return settings;
     }
 
     public static string ProtectSecret(string value)
@@ -121,6 +161,7 @@ internal sealed class AiSettingsStore
     {
         return new AiSettingsStorage
         {
+            SchemaVersion = 1,
             ApiBase = DefaultApiBases[0],
             Model = "gpt-3.5-turbo",
             SavedApiBases = DefaultApiBases.ToList()
@@ -155,6 +196,8 @@ internal sealed class AiSettingsStore
 
     public sealed class AiSettingsStorage
     {
+        public int SchemaVersion { get; set; } = 1;
+
         public bool IsCloudModelEnabled { get; set; }
 
         public string ApiBase { get; set; } = string.Empty;

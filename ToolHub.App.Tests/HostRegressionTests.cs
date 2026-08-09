@@ -44,7 +44,7 @@ internal static partial class HostRegressionTests
         }
     }
 
-    #if HOST_REGRESSION_CONSOLE
+#if HOST_REGRESSION_CONSOLE
     private static int Main()
     {
         try
@@ -59,5 +59,5 @@ internal static partial class HostRegressionTests
             return 1;
         }
     }
-    #endif
+#endif
 }

@@ -101,4 +101,42 @@ public sealed class AiSettingsServiceTests
             }
         }
     }
+
+    [Fact]
+    public void SettingsStore_ShouldRecoverFromBackup_WhenPrimaryFileIsCorrupt()
+    {
+        var tempDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDirectory);
+        var settingsFile = Path.Combine(tempDirectory, "ai-settings.json");
+
+        try
+        {
+            var store = new AiSettingsStore(
+                settingsFile,
+                new JsonSerializerOptions(JsonSerializerDefaults.Web),
+                NullLogger.Instance
+            );
+            store.SaveSettingsFile(new AiSettingsStore.AiSettingsStorage
+            {
+                ApiBase = "https://first.example/v1",
+                Model = "first-model"
+            });
+            store.SaveSettingsFile(new AiSettingsStore.AiSettingsStorage
+            {
+                ApiBase = "https://second.example/v1",
+                Model = "second-model"
+            });
+            File.WriteAllText(settingsFile, "{not-json");
+
+            var recovered = store.ReadSettings();
+
+            Assert.Equal("https://first.example/v1", recovered.ApiBase);
+            Assert.Equal("first-model", recovered.Model);
+            Assert.Contains("\"schemaVersion\": 1", File.ReadAllText(settingsFile));
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
 }

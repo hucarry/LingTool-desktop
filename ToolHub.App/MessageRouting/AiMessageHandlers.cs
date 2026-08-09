@@ -3,7 +3,9 @@ using ToolHub.App.Models;
 
 namespace ToolHub.App;
 
-internal sealed class AiMessageHandlers(IAiSettingsService aiSettingsService) : IMessageRouteRegistrar
+internal sealed class AiMessageHandlers(
+    IAiSettingsService aiSettingsService,
+    BackgroundTaskSupervisor backgroundTasks) : IMessageRouteRegistrar
 {
     public void Register(IDictionary<string, MessageHandler> handlers)
     {
@@ -22,7 +24,10 @@ internal sealed class AiMessageHandlers(IAiSettingsService aiSettingsService) : 
         var request = JsonSerializer.Deserialize<SaveAiSettingsRequest>(rawMessage, context.JsonOptions);
         if (request is null)
         {
-            context.SendMessage(new ErrorMessage("AI settings payload is invalid."));
+            context.SendMessage(new ErrorMessage(
+                "AI settings payload is invalid.",
+                code: BridgeErrorCodes.InvalidRequest
+            ));
             return;
         }
 
@@ -39,36 +44,30 @@ internal sealed class AiMessageHandlers(IAiSettingsService aiSettingsService) : 
 
     private void HandleTestAiConnection(MessageContext context, string rawMessage)
     {
-        _ = Task.Run(async () =>
-        {
-            try
+        backgroundTasks.TryRun(
+            "ai-connection-test",
+            async cancellationToken =>
             {
-                var result = await aiSettingsService.TestConnectionAsync();
+                var result = await aiSettingsService.TestConnectionAsync(cancellationToken);
                 context.SendMessage(new AiConnectionTestedMessage(result));
-            }
-            catch (Exception ex)
-            {
-                context.SendMessage(new ErrorMessage("Failed to test AI connection.", ex.Message));
-            }
-        });
+            },
+            ex => context.SendMessage(new ErrorMessage("Failed to test AI connection.", ex.Message))
+        );
     }
 
     private void HandleTestAiModel(MessageContext context, string rawMessage)
     {
         var request = JsonSerializer.Deserialize<TestAiModelRequest>(rawMessage, context.JsonOptions);
 
-        _ = Task.Run(async () =>
-        {
-            try
+        backgroundTasks.TryRun(
+            "ai-model-test",
+            async cancellationToken =>
             {
-                var result = await aiSettingsService.TestModelAsync(request?.Model);
+                var result = await aiSettingsService.TestModelAsync(request?.Model, cancellationToken);
                 context.SendMessage(new AiModelTestedMessage(result));
-            }
-            catch (Exception ex)
-            {
-                context.SendMessage(new ErrorMessage("Failed to test AI model.", ex.Message));
-            }
-        });
+            },
+            ex => context.SendMessage(new ErrorMessage("Failed to test AI model.", ex.Message))
+        );
     }
 
     private void HandleSendAiChat(MessageContext context, string rawMessage)
@@ -76,24 +75,29 @@ internal sealed class AiMessageHandlers(IAiSettingsService aiSettingsService) : 
         var request = JsonSerializer.Deserialize<SendAiChatRequest>(rawMessage, context.JsonOptions);
         if (request is null || string.IsNullOrWhiteSpace(request.RequestId))
         {
-            context.SendMessage(new ErrorMessage("AI chat request id is required."));
+            context.SendMessage(new ErrorMessage(
+                "AI chat request id is required.",
+                code: BridgeErrorCodes.InvalidRequest
+            ));
             return;
         }
 
-        _ = Task.Run(async () =>
-        {
-            try
+        backgroundTasks.TryRun(
+            "ai-chat",
+            async cancellationToken =>
             {
                 await aiSettingsService.SendChatAsync(
                     request.Messages ?? [],
-                    chunk => context.SendMessage(new AiChatChunkMessage(request.RequestId, chunk))
+                    chunk => context.SendMessage(new AiChatChunkMessage(request.RequestId, chunk)),
+                    cancellationToken
                 );
                 context.SendMessage(new AiChatCompletedMessage(request.RequestId, success: true));
-            }
-            catch (Exception ex)
-            {
-                context.SendMessage(new AiChatCompletedMessage(request.RequestId, success: false, ex.Message));
-            }
-        });
+            },
+            ex => context.SendMessage(new AiChatCompletedMessage(
+                request.RequestId,
+                success: false,
+                ex.Message
+            ))
+        );
     }
 }

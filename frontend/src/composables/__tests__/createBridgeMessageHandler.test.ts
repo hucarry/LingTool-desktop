@@ -47,6 +47,7 @@ function createDependencies() {
       handleModelTested: vi.fn(),
       handleChatChunk: vi.fn(),
       handleChatCompleted: vi.fn(),
+      handleOperationError: vi.fn(),
     },
     notifications: {
       error: vi.fn(),
@@ -114,10 +115,12 @@ describe('createBridgeMessageHandler', () => {
     handleMessage({
       type: 'error',
       message: 'Terminal not found or not running',
+      code: 'terminalUnavailable',
+      operation: 'terminal',
     });
 
-    expect(dependencies.toolsStore.resetBusyStates).toHaveBeenCalled();
-    expect(dependencies.pythonStore.resetBusyState).toHaveBeenCalled();
+    expect(dependencies.toolsStore.resetBusyStates).not.toHaveBeenCalled();
+    expect(dependencies.pythonStore.resetBusyState).not.toHaveBeenCalled();
     expect(dependencies.terminalsStore.fetchTerminals).toHaveBeenCalled();
     expect(dependencies.notifications.warning).toHaveBeenCalledWith('terminal.currentUnavailable');
   });

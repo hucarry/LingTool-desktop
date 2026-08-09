@@ -21,7 +21,7 @@ public interface IProcessManager : IDisposable
     /// </summary>
     /// <param name="runId">运行的唯一 ID。</param>
     /// <returns>若成功停止则返回 true，否则返回 false。</returns>
-    Task<bool> StopRunAsync(string runId);
+    Task<bool> StopRunAsync(string runId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 获取当前以及历史已结束的所有工具运行会话的列表。

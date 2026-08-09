@@ -108,4 +108,67 @@ public sealed class ToolRegistryTests
             Directory.Delete(workspaceRoot, recursive: true);
         }
     }
+
+    [Fact]
+    public void Constructor_ShouldTolerateExplicitNullFieldsInEditableJson()
+    {
+        var workspaceRoot = Path.Combine(Path.GetTempPath(), "toolhub-registry-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(workspaceRoot);
+
+        try
+        {
+            var toolsFilePath = Path.Combine(workspaceRoot, "tools.json");
+            File.WriteAllText(
+                toolsFilePath,
+                """{"tools":[{"id":null,"name":null,"type":null,"path":null,"tags":null},null]}"""
+            );
+
+            var registry = new ToolRegistry(
+                toolsFilePath,
+                new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            );
+            var tools = registry.GetTools();
+
+            var tool = Assert.Single(tools);
+            Assert.False(tool.Valid);
+            Assert.Contains(ToolErrorMessages.ToolIdRequired, tool.ValidationMessage);
+        }
+        finally
+        {
+            Directory.Delete(workspaceRoot, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void AddTool_ShouldAllowLegitimateParentRelativePath()
+    {
+        var workspaceRoot = Path.Combine(Path.GetTempPath(), "toolhub-registry-tests", Guid.NewGuid().ToString("N"));
+        var registryRoot = Path.Combine(workspaceRoot, "config");
+        Directory.CreateDirectory(registryRoot);
+
+        try
+        {
+            var scriptPath = Path.Combine(workspaceRoot, "demo.py");
+            File.WriteAllText(scriptPath, "print('ok')");
+            var registry = new ToolRegistry(
+                Path.Combine(registryRoot, "tools.json"),
+                new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            );
+
+            var added = registry.AddTool(new ToolDefinition
+            {
+                Id = "parent-script",
+                Name = "Parent Script",
+                Type = "python",
+                Path = @"..\demo.py"
+            });
+
+            Assert.Equal(scriptPath, added.Path);
+            Assert.True(added.Valid);
+        }
+        finally
+        {
+            Directory.Delete(workspaceRoot, recursive: true);
+        }
+    }
 }

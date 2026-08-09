@@ -6,7 +6,8 @@ namespace ToolHub.App;
 internal sealed class ToolExecutionMessageHandlers(
     IProcessManager processManager,
     ITerminalManager terminalManager,
-    ToolExecutionSupport executionSupport
+    ToolExecutionSupport executionSupport,
+    BackgroundTaskSupervisor backgroundTasks
 ) : IMessageRouteRegistrar
 {
     public void Register(IDictionary<string, MessageHandler> handlers)
@@ -25,7 +26,10 @@ internal sealed class ToolExecutionMessageHandlers(
         var request = JsonSerializer.Deserialize<RunToolRequest>(rawMessage, context.JsonOptions);
         if (request is null || string.IsNullOrWhiteSpace(request.ToolId))
         {
-            context.SendMessage(new ErrorMessage(BridgeErrorMessages.RunToolMissingToolId));
+            context.SendMessage(new ErrorMessage(
+                BridgeErrorMessages.RunToolMissingToolId,
+                code: BridgeErrorCodes.InvalidRequest
+            ));
             return;
         }
 
@@ -52,7 +56,10 @@ internal sealed class ToolExecutionMessageHandlers(
         var request = JsonSerializer.Deserialize<RunToolInTerminalRequest>(rawMessage, context.JsonOptions);
         if (request is null || string.IsNullOrWhiteSpace(request.ToolId))
         {
-            context.SendMessage(new ErrorMessage(BridgeErrorMessages.RunToolInTerminalMissingToolId));
+            context.SendMessage(new ErrorMessage(
+                BridgeErrorMessages.RunToolInTerminalMissingToolId,
+                code: BridgeErrorCodes.InvalidRequest
+            ));
             return;
         }
 
@@ -71,21 +78,19 @@ internal sealed class ToolExecutionMessageHandlers(
             return;
         }
 
-        _ = Task.Run(async () =>
-        {
-            try
+        backgroundTasks.TryRun(
+            "tool-terminal-run",
+            async cancellationToken =>
             {
                 await terminalManager.RunToolInTerminalAsync(
                     request.TerminalId,
                     tool,
-                    resolvedCommand
+                    resolvedCommand,
+                    cancellationToken
                 );
-            }
-            catch (Exception ex)
-            {
-                context.SendMessage(new ErrorMessage(TerminalErrorMessages.FailedToRunToolInTerminal, ex.Message));
-            }
-        });
+            },
+            ex => context.SendMessage(new ErrorMessage(TerminalErrorMessages.FailedToRunToolInTerminal, ex.Message))
+        );
     }
 
     private void HandleStopRun(MessageContext context, string rawMessage)
@@ -93,24 +98,24 @@ internal sealed class ToolExecutionMessageHandlers(
         var request = JsonSerializer.Deserialize<StopRunRequest>(rawMessage, context.JsonOptions);
         if (request is null || string.IsNullOrWhiteSpace(request.RunId))
         {
-            context.SendMessage(new ErrorMessage(BridgeErrorMessages.StopRunMissingRunId));
+            context.SendMessage(new ErrorMessage(
+                BridgeErrorMessages.StopRunMissingRunId,
+                code: BridgeErrorCodes.InvalidRequest
+            ));
             return;
         }
 
-        _ = Task.Run(async () =>
-        {
-            try
+        backgroundTasks.TryRun(
+            "tool-run-stop",
+            async cancellationToken =>
             {
-                var stopped = await processManager.StopRunAsync(request.RunId);
+                var stopped = await processManager.StopRunAsync(request.RunId, cancellationToken);
                 if (!stopped)
                 {
                     context.SendMessage(new ErrorMessage(ProcessErrorMessages.RunNotFoundOrAlreadyFinished(request.RunId)));
                 }
-            }
-            catch (Exception ex)
-            {
-                context.SendMessage(new ErrorMessage(ProcessErrorMessages.FailedToStopRun, ex.Message));
-            }
-        });
+            },
+            ex => context.SendMessage(new ErrorMessage(ProcessErrorMessages.FailedToStopRun, ex.Message))
+        );
     }
 }

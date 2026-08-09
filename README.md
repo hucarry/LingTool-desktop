@@ -2,6 +2,8 @@
 
 本项目是一个面向 Windows 的本地工具管理平台，用于统一管理和运行 Python、Node、命令行、可执行文件与 URL 工具。桌面宿主基于 `Photino.NET`，前端基于 `Vue 3 + Vite + Pinia`，工具配置通过根目录 `tools.json` 管理。
 
+长期维护约束与模块边界见 [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)。
+
 ## 项目定位
 
 - 统一管理本地开发工具、脚本和常用命令入口
@@ -253,6 +255,7 @@ npm run generate:bridge-types
 
 ```json
 {
+  "schemaVersion": 1,
   "tools": [
     {
       "id": "demo_py",

@@ -201,6 +201,16 @@ function Get-CondaPythonCandidates() {
         Add-PythonCandidate $candidates (Join-Path $root "python.exe")
     }
 
+    # Conda records custom base and environment paths here even when conda is not on PATH.
+    $environmentList = Join-Path $env:USERPROFILE ".conda\environments.txt"
+    if (Test-Path $environmentList -PathType Leaf) {
+        foreach ($environmentPath in Get-Content $environmentList -ErrorAction SilentlyContinue) {
+            if (-not [string]::IsNullOrWhiteSpace($environmentPath)) {
+                Add-PythonCandidate $candidates (Join-Path $environmentPath.Trim() "python.exe")
+            }
+        }
+    }
+
     return @($candidates | Select-Object -Unique)
 }
 

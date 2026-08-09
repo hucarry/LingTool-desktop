@@ -13,6 +13,7 @@ internal static partial class HostRegressionTests
         var sentMessages = new List<object>();
         using var processManager = new ProcessManager(sentMessages.Add);
         using var terminalManager = new TerminalManager(sentMessages.Add);
+        using var backgroundTasks = new BackgroundTaskSupervisor();
 
         var registryRoot = Path.Combine(Path.GetTempPath(), "toolhub-message-router", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(registryRoot);
@@ -30,12 +31,18 @@ internal static partial class HostRegressionTests
                     new DiagnosticBundleService(
                         registryRoot,
                         Path.Combine(registryRoot, "tools.json")
-                    )
+                    ),
+                    backgroundTasks
                 ),
                 new ToolCatalogMessageHandlers(registry),
-                new ToolExecutionMessageHandlers(processManager, terminalManager, new ToolExecutionSupport(registry)),
-                new PythonMessageHandlers(new PythonPackageManager(registryRoot)),
-                new TerminalMessageHandlers(terminalManager)
+                new ToolExecutionMessageHandlers(
+                    processManager,
+                    terminalManager,
+                    new ToolExecutionSupport(registry),
+                    backgroundTasks
+                ),
+                new PythonMessageHandlers(new PythonPackageManager(registryRoot), backgroundTasks),
+                new TerminalMessageHandlers(terminalManager, backgroundTasks)
             ]);
             var context = new MessageContext(
                 sentMessages.Add,

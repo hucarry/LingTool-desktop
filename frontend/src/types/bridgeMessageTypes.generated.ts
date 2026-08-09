@@ -65,3 +65,26 @@ export const LOG_CHANNELS = {
 } as const
 
 export type LogChannel = ValueOf<typeof LOG_CHANNELS>
+
+export const BRIDGE_OPERATIONS = {
+  APPLICATION: 'application',
+  DIAGNOSTICS: 'diagnostics',
+  TOOL_CATALOG: 'toolCatalog',
+  TOOL_EXECUTION: 'toolExecution',
+  PYTHON_PACKAGES: 'pythonPackages',
+  TERMINAL: 'terminal',
+  AI_SETTINGS: 'aiSettings',
+  AI_CHAT: 'aiChat',
+} as const
+
+export type BridgeOperation = ValueOf<typeof BRIDGE_OPERATIONS>
+
+export const BRIDGE_ERROR_CODES = {
+  OPERATION_FAILED: 'operationFailed',
+  INVALID_REQUEST: 'invalidRequest',
+  UNSUPPORTED_MESSAGE: 'unsupportedMessage',
+  TERMINAL_UNAVAILABLE: 'terminalUnavailable',
+  TERMINAL_START_FAILED: 'terminalStartFailed',
+} as const
+
+export type BridgeErrorCode = ValueOf<typeof BRIDGE_ERROR_CODES>

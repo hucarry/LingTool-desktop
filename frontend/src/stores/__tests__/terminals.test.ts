@@ -73,7 +73,8 @@ describe('terminals store', () => {
     });
 
     expect(sendSpy).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(sendSpy.mock.calls[0]![0]!)).toEqual({
+    const request = JSON.parse(sendSpy.mock.calls[0]![0]!);
+    expect(request).toMatchObject({
       type: 'startTerminal',
       title: '测试脚本',
       shell: 'powershell.exe',
@@ -81,6 +82,7 @@ describe('terminals store', () => {
       toolType: 'python',
       runtimePath: 'D:/Tools/.venv/Scripts/python.exe',
     });
+    expect(request.requestId).toEqual(expect.any(String));
   });
 
   it('does not auto create a terminal when the backend reports none', () => {

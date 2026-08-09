@@ -80,9 +80,11 @@ describe('settings store', () => {
     store.exportDiagnosticBundle();
 
     expect(store.diagnosticsExporting).toBe(true);
-    expect(JSON.parse(sendSpy.mock.calls[0]![0]!)).toEqual({
+    const request = JSON.parse(sendSpy.mock.calls[0]![0]!);
+    expect(request).toMatchObject({
       type: 'exportDiagnosticBundle',
     });
+    expect(request.requestId).toEqual(expect.any(String));
 
     store.completeDiagnosticExport('D:/Diagnostics/toolhub.zip');
 

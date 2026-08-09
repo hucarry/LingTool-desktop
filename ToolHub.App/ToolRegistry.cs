@@ -101,7 +101,7 @@ public sealed class ToolRegistry : IToolRegistry
             _tools = registryFile.Tools
                 .Select(ToolRegistryMapper.NormalizeDefinition)
                 .ToList();
-            _lastLoadedUtc = DateTime.UtcNow;
+            _lastLoadedUtc = _fileStore.GetLastWriteTimeUtc();
 
             return ToolRegistryMapper.CloneTool(validatedCandidate);
         }
@@ -146,7 +146,7 @@ public sealed class ToolRegistry : IToolRegistry
             _tools = registryFile.Tools
                 .Select(ToolRegistryMapper.NormalizeDefinition)
                 .ToList();
-            _lastLoadedUtc = DateTime.UtcNow;
+            _lastLoadedUtc = _fileStore.GetLastWriteTimeUtc();
 
             return ToolRegistryMapper.CloneTool(validatedCandidate);
         }
@@ -185,7 +185,7 @@ public sealed class ToolRegistry : IToolRegistry
             _tools = registryFile.Tools
                 .Select(ToolRegistryMapper.NormalizeDefinition)
                 .ToList();
-            _lastLoadedUtc = DateTime.UtcNow;
+            _lastLoadedUtc = _fileStore.GetLastWriteTimeUtc();
 
             return deleted;
         }
@@ -221,10 +221,11 @@ public sealed class ToolRegistry : IToolRegistry
             var parsed = _fileStore.Read();
             // Replace entire list atomically to ensure thread-safe reads
             _tools = parsed.Tools
+                .OfType<ToolDefinition>()
                 .Select(ToolRegistryMapper.NormalizeDefinition)
                 .ToList();
 
-            _lastLoadedUtc = now;
+            _lastLoadedUtc = _fileStore.GetLastWriteTimeUtc();
         }
     }
 }

@@ -1,7 +1,11 @@
 export {
   BRIDGE_MESSAGE_TYPES,
+  BRIDGE_OPERATIONS,
+  BRIDGE_ERROR_CODES,
   LOG_CHANNELS,
+  type BridgeErrorCode,
   type BridgeMessageType,
+  type BridgeOperation,
   type LogChannel,
 } from './bridgeMessageTypes.generated';
 

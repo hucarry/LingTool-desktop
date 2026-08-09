@@ -61,3 +61,24 @@ public static class LogChannels
     public const string Stdout = "stdout";
     public const string Stderr = "stderr";
 }
+
+public static class BridgeOperations
+{
+    public const string Application = "application";
+    public const string Diagnostics = "diagnostics";
+    public const string ToolCatalog = "toolCatalog";
+    public const string ToolExecution = "toolExecution";
+    public const string PythonPackages = "pythonPackages";
+    public const string Terminal = "terminal";
+    public const string AiSettings = "aiSettings";
+    public const string AiChat = "aiChat";
+}
+
+public static class BridgeErrorCodes
+{
+    public const string OperationFailed = "operationFailed";
+    public const string InvalidRequest = "invalidRequest";
+    public const string UnsupportedMessage = "unsupportedMessage";
+    public const string TerminalUnavailable = "terminalUnavailable";
+    public const string TerminalStartFailed = "terminalStartFailed";
+}

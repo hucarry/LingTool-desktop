@@ -65,10 +65,12 @@ describe('tools store', () => {
     store.openUrlTool('docs');
 
     expect(sendSpy).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(sendSpy.mock.calls[0]![0]!)).toEqual({
+    const request = JSON.parse(sendSpy.mock.calls[0]![0]!);
+    expect(request).toMatchObject({
       type: 'openUrlTool',
       toolId: 'docs',
     });
+    expect(request.requestId).toEqual(expect.any(String));
   });
 
   it('routes python runtime browsing through the python selector', () => {
@@ -79,11 +81,13 @@ describe('tools store', () => {
     store.pickAddToolRuntime('C:/Python', 'python');
 
     expect(sendSpy).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(sendSpy.mock.calls[0]![0]!)).toEqual({
+    const request = JSON.parse(sendSpy.mock.calls[0]![0]!);
+    expect(request).toMatchObject({
       type: 'browsePython',
       defaultPath: 'C:/Python',
       purpose: 'addToolRuntime',
     });
+    expect(request.requestId).toEqual(expect.any(String));
   });
 
   it('updates file selection targets based on the incoming purpose', () => {

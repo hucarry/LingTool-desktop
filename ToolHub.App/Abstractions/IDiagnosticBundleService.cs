@@ -10,5 +10,7 @@ internal interface IDiagnosticBundleService
     /// </summary>
     /// <param name="outputDirectory">可选指定的输出目录路径。若为 null，则导出至用户桌面下的默认文件夹。</param>
     /// <returns>返回诊断导出包的结果记录。</returns>
-    DiagnosticBundleResult Export(string? outputDirectory = null);
+    DiagnosticBundleResult Export(
+        string? outputDirectory = null,
+        CancellationToken cancellationToken = default);
 }
