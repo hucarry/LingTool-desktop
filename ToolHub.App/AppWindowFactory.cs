@@ -118,7 +118,11 @@ internal static class AppWindowFactory
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to handle bridge message. RawMessage={RawMessage}", rawMessage);
+            logger.LogError(
+                ex,
+                "Failed to handle bridge message. PayloadLength={PayloadLength}",
+                rawMessage.Length
+            );
             sendMessage(new ErrorMessage(AppErrorMessages.FailedToHandleMessage, ex.Message));
         }
     }

@@ -31,9 +31,14 @@ export function useQuikChat() {
     message.content += content;
   }
 
+  function clearMessages(): void {
+    messages.value = [];
+  }
+
   return {
     messages,
     addMessage,
     appendMessage,
+    clearMessages,
   };
 }

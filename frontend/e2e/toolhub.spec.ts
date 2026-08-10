@@ -76,6 +76,39 @@ test.describe('ToolHub workbench', () => {
       .toBe(true);
   });
 
+  test('creates an AI provider with a key draft and model', async ({ page, bridge }) => {
+    await page.goto('/#/ai-settings');
+    await page.reload();
+    await expect(page.getByText('Mock AI', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: '新增供应商', exact: true }).click();
+    await page.getByTestId('provider-name').fill('Team Gateway');
+    await page.getByTestId('provider-api-base').fill('https://gateway.example.com/v1');
+    await page.getByRole('button', { name: '新增 Key', exact: true }).click();
+    await page.getByLabel('Key 名称').fill('Production');
+    await page.getByLabel('API Key', { exact: true }).fill('sk-browser-draft');
+    await page.getByLabel('模型名称').fill('team-model');
+    await page.getByRole('button', { name: '添加', exact: true }).click();
+
+    await expect
+      .poll(async () => {
+        const requests = await bridge.requests();
+        return requests.filter((request) => request.type === 'saveAiSettings').at(-1);
+      })
+      .toMatchObject({
+        activeProviderId: expect.stringMatching(/^provider-/),
+        activeKeyId: expect.stringMatching(/^key-/),
+        providers: expect.arrayContaining([
+          expect.objectContaining({
+            name: 'Team Gateway',
+            apiBase: 'https://gateway.example.com/v1',
+            models: ['team-model'],
+            apiKeys: [expect.objectContaining({ name: 'Production', apiKey: 'sk-browser-draft' })],
+          }),
+        ]),
+      });
+  });
+
   test('closing with a background operation in flight completes promptly', async ({ browser }) => {
     const page = await browser.newPage();
     await installMockBridge(page, { deferPackageOperations: true });

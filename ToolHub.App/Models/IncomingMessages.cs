@@ -152,6 +152,40 @@ public sealed class SaveAiSettingsRequest : IncomingMessage
     public string? Model { get; set; }
 
     public List<string>? SavedApiBases { get; set; }
+
+    public string? ActiveProviderId { get; set; }
+
+    public string? ActiveKeyId { get; set; }
+
+    public List<AiProviderInput>? Providers { get; set; }
+}
+
+public sealed class AiProviderInput
+{
+    public string Id { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+
+    public string? ApiBase { get; set; }
+
+    public bool? IsEnabled { get; set; }
+
+    public List<AiApiKeyInput>? ApiKeys { get; set; }
+
+    public List<string>? Models { get; set; }
+}
+
+public sealed class AiApiKeyInput
+{
+    public string Id { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+
+    public bool? IsEnabled { get; set; }
+
+    public string? ApiKey { get; set; }
+
+    public List<string>? Models { get; set; }
 }
 
 public sealed class TestAiConnectionRequest : IncomingMessage

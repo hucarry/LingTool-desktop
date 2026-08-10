@@ -101,6 +101,27 @@ export interface AiSettingsView {
   hasApiKey: boolean;
   model: string;
   savedApiBases: string[];
+  activeProviderId: string;
+  activeKeyId: string;
+  providers: AiProviderView[];
+}
+
+export interface AiProviderView {
+  id: string;
+  name: string;
+  apiBase: string;
+  apiKeys: AiApiKeyView[];
+  models: string[];
+  isEnabled?: boolean;
+}
+
+export interface AiApiKeyView {
+  id: string;
+  name: string;
+  maskedValue: string;
+  hasValue: boolean;
+  isEnabled?: boolean;
+  models?: string[];
 }
 
 export interface AiChatMessage {

@@ -40,24 +40,17 @@ internal sealed class AiSettingsService : IAiSettingsService
         {
             var current = _store.ReadSettings();
             current.IsCloudModelEnabled = request.IsCloudModelEnabled;
-            current.ApiBase = NormalizeApiBase(request.ApiBase);
-            current.Model = NormalizeOptional(request.Model) ?? string.Empty;
-            current.SavedApiBases = NormalizeSavedApiBases(request.SavedApiBases, current.ApiBase);
-
-            if (request.ClearApiKey)
+            if (request.Providers is not null)
             {
-                current.ProtectedApiKey = null;
+                ApplyProviderSettings(current, request);
             }
-            else if (request.ApiKey is not null)
+            else
             {
-                var normalizedKey = request.ApiKey.Trim();
-                current.ProtectedApiKey = normalizedKey.Length == 0
-                    ? null
-                    : AiSettingsStore.ProtectSecret(normalizedKey);
+                ApplyLegacySettings(current, request);
             }
 
             _store.SaveSettingsFile(current);
-            return ToView(current);
+            return ToView(_store.ReadSettings());
         }
     }
 
@@ -66,8 +59,8 @@ internal sealed class AiSettingsService : IAiSettingsService
         var settings = _store.ReadSettings();
         try
         {
-            var baseUrl = RequireApiBase(settings);
-            using var request = CreateRequest(settings, HttpMethod.Get, $"{baseUrl}/models");
+            var endpoint = BuildEndpoint(settings, "models");
+            using var request = CreateRequest(settings, HttpMethod.Get, endpoint);
             using var response = await _httpClient.SendAsync(request, cancellationToken);
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
 
@@ -76,7 +69,7 @@ internal sealed class AiSettingsService : IAiSettingsService
                 return new AiConnectionTestResult
                 {
                     Success = false,
-                    Message = BuildHttpErrorMessage(response, body)
+                    Message = BuildHttpErrorMessage(settings, response, body)
                 };
             }
 
@@ -106,7 +99,7 @@ internal sealed class AiSettingsService : IAiSettingsService
 
         try
         {
-            var baseUrl = RequireApiBase(settings);
+            var endpoint = BuildEndpoint(settings, "chat/completions");
             if (string.IsNullOrWhiteSpace(selectedModel))
             {
                 throw new InvalidOperationException("模型名称不能为空。");
@@ -121,7 +114,7 @@ internal sealed class AiSettingsService : IAiSettingsService
                 },
                 max_tokens = 20
             };
-            using var request = CreateJsonRequest(settings, HttpMethod.Post, $"{baseUrl}/chat/completions", payload);
+            using var request = CreateJsonRequest(settings, HttpMethod.Post, endpoint, payload);
             using var response = await _httpClient.SendAsync(request, cancellationToken);
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
 
@@ -130,7 +123,7 @@ internal sealed class AiSettingsService : IAiSettingsService
                 return new AiModelTestResult
                 {
                     Success = false,
-                    Text = $"调用该模型失败: {BuildHttpErrorMessage(response, body)}"
+                    Text = $"调用该模型失败: {BuildHttpErrorMessage(settings, response, body)}"
                 };
             }
 
@@ -163,7 +156,7 @@ internal sealed class AiSettingsService : IAiSettingsService
         CancellationToken cancellationToken = default)
     {
         var settings = _store.ReadSettings();
-        var baseUrl = RequireApiBase(settings);
+        var endpoint = BuildEndpoint(settings, "chat/completions");
         if (string.IsNullOrWhiteSpace(settings.Model))
         {
             throw new InvalidOperationException("模型名称不能为空。");
@@ -189,7 +182,7 @@ internal sealed class AiSettingsService : IAiSettingsService
             stream = true
         };
 
-        using var request = CreateJsonRequest(settings, HttpMethod.Post, $"{baseUrl}/chat/completions", payload);
+        using var request = CreateJsonRequest(settings, HttpMethod.Post, endpoint, payload);
         using var response = await _httpClient.SendAsync(
             request,
             HttpCompletionOption.ResponseHeadersRead,
@@ -199,7 +192,7 @@ internal sealed class AiSettingsService : IAiSettingsService
         if (!response.IsSuccessStatusCode)
         {
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
-            throw new InvalidOperationException(BuildHttpErrorMessage(response, body));
+            throw new InvalidOperationException(BuildHttpErrorMessage(settings, response, body));
         }
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
@@ -233,14 +226,235 @@ internal sealed class AiSettingsService : IAiSettingsService
 
     private AiSettingsView ToView(AiSettingsStore.AiSettingsStorage settings)
     {
+        var activeProvider = GetActiveProvider(settings);
+        var activeKey = GetActiveKey(settings, activeProvider);
         return new AiSettingsView
         {
             IsCloudModelEnabled = settings.IsCloudModelEnabled,
-            ApiBase = settings.ApiBase,
-            HasApiKey = !string.IsNullOrWhiteSpace(settings.ProtectedApiKey),
+            ApiBase = activeProvider.ApiBase,
+            HasApiKey = !string.IsNullOrWhiteSpace(activeKey?.ProtectedApiKey),
             Model = settings.Model,
-            SavedApiBases = settings.SavedApiBases.ToList()
+            SavedApiBases = settings.SavedApiBases.ToList(),
+            ActiveProviderId = activeProvider.Id,
+            ActiveKeyId = activeKey?.Id ?? string.Empty,
+            Providers = settings.Providers.Select(provider => new AiProviderView
+            {
+                Id = provider.Id,
+                Name = provider.Name,
+                ApiBase = provider.ApiBase,
+                IsEnabled = provider.IsEnabled,
+                Models = provider.Models.ToList(),
+                ApiKeys = provider.ApiKeys.Select(key =>
+                {
+                    var plainText = _store.UnprotectSecret(key.ProtectedApiKey);
+                    return new AiApiKeyView
+                    {
+                        Id = key.Id,
+                        Name = key.Name,
+                        IsEnabled = key.IsEnabled,
+                        HasValue = !string.IsNullOrWhiteSpace(key.ProtectedApiKey),
+                        MaskedValue = MaskSecret(plainText, key.ProtectedApiKey),
+                        Models = key.Models.ToList()
+                    };
+                }).ToList()
+            }).ToList()
         };
+    }
+
+    private static string MaskSecret(string? plainText, string? protectedValue)
+    {
+        if (string.IsNullOrWhiteSpace(protectedValue))
+        {
+            return string.Empty;
+        }
+
+        if (string.IsNullOrEmpty(plainText))
+        {
+            return "********";
+        }
+
+        return plainText.Length <= 4 ? "********" : $"********{plainText[^4..]}";
+    }
+
+    private static AiSettingsStore.AiProviderStorage GetActiveProvider(
+        AiSettingsStore.AiSettingsStorage settings)
+    {
+        return settings.Providers.FirstOrDefault(provider =>
+            string.Equals(provider.Id, settings.ActiveProviderId, StringComparison.OrdinalIgnoreCase))
+            ?? settings.Providers.First();
+    }
+
+    private static AiSettingsStore.AiApiKeyStorage? GetActiveKey(
+        AiSettingsStore.AiSettingsStorage settings,
+        AiSettingsStore.AiProviderStorage provider)
+    {
+        return provider.ApiKeys.FirstOrDefault(key =>
+            string.Equals(key.Id, settings.ActiveKeyId, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static void ApplyProviderSettings(
+        AiSettingsStore.AiSettingsStorage current,
+        SaveAiSettingsRequest request)
+    {
+        var existingProviders = current.Providers.ToDictionary(provider => provider.Id, StringComparer.OrdinalIgnoreCase);
+        var providers = new List<AiSettingsStore.AiProviderStorage>();
+        foreach (var input in request.Providers ?? [])
+        {
+            var providerId = NormalizeOptional(input.Id);
+            if (providerId is null || providers.Any(provider =>
+                string.Equals(provider.Id, providerId, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            existingProviders.TryGetValue(providerId, out var existingProvider);
+            var apiBase = NormalizeApiBase(input.ApiBase ?? existingProvider?.ApiBase);
+            var canReuseExistingKeys = existingProvider is null
+                || HasSameCredentialAuthority(existingProvider.ApiBase, apiBase);
+            var existingKeys = (existingProvider?.ApiKeys ?? [])
+                .ToDictionary(key => key.Id, StringComparer.OrdinalIgnoreCase);
+            var keys = new List<AiSettingsStore.AiApiKeyStorage>();
+            foreach (var keyInput in input.ApiKeys ?? [])
+            {
+                var keyId = NormalizeOptional(keyInput.Id);
+                if (keyId is null || keys.Any(key =>
+                    string.Equals(key.Id, keyId, StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                existingKeys.TryGetValue(keyId, out var existingKey);
+                keys.Add(new AiSettingsStore.AiApiKeyStorage
+                {
+                    Id = keyId,
+                    Name = NormalizeOptional(keyInput.Name) ?? keyId,
+                    IsEnabled = keyInput.IsEnabled ?? existingKey?.IsEnabled ?? true,
+                    ProtectedApiKey = keyInput.ApiKey is null
+                        ? canReuseExistingKeys ? existingKey?.ProtectedApiKey : null
+                        : ProtectOptionalSecret(keyInput.ApiKey),
+                    Models = NormalizeModels(keyInput.Models ?? existingKey?.Models)
+                });
+            }
+
+            providers.Add(new AiSettingsStore.AiProviderStorage
+            {
+                Id = providerId,
+                Name = NormalizeOptional(input.Name) ?? providerId,
+                ApiBase = apiBase,
+                IsEnabled = input.IsEnabled ?? existingProvider?.IsEnabled ?? true,
+                ApiKeys = keys,
+                Models = NormalizeModels(input.Models ?? existingProvider?.Models)
+            });
+        }
+
+        if (providers.Count == 0)
+        {
+            throw new InvalidOperationException("至少需要保留一个 AI 供应商。");
+        }
+
+        current.Providers = providers;
+        current.ActiveProviderId = ResolveExistingId(request.ActiveProviderId, current.ActiveProviderId, providers.Select(item => item.Id));
+        var activeProvider = providers.First(provider =>
+            string.Equals(provider.Id, current.ActiveProviderId, StringComparison.OrdinalIgnoreCase));
+        current.ActiveKeyId = ResolveExistingId(
+            request.ActiveKeyId,
+            current.ActiveKeyId,
+            activeProvider.ApiKeys.Select(item => item.Id),
+            allowEmpty: true);
+        current.Model = NormalizeOptional(request.Model)
+            ?? activeProvider.Models.FirstOrDefault()
+            ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(current.Model)
+            && !activeProvider.Models.Contains(current.Model, StringComparer.OrdinalIgnoreCase))
+        {
+            activeProvider.Models.Add(current.Model);
+        }
+
+        current.ApiBase = activeProvider.ApiBase;
+        current.ProtectedApiKey = activeProvider.ApiKeys.FirstOrDefault(key =>
+            string.Equals(key.Id, current.ActiveKeyId, StringComparison.OrdinalIgnoreCase))?.ProtectedApiKey;
+        current.SavedApiBases = NormalizeSavedApiBases(
+            request.SavedApiBases ?? providers.Select(provider => provider.ApiBase),
+            current.ApiBase);
+    }
+
+    private static void ApplyLegacySettings(
+        AiSettingsStore.AiSettingsStorage current,
+        SaveAiSettingsRequest request)
+    {
+        var provider = GetActiveProvider(current);
+        var previousApiBase = provider.ApiBase;
+        provider.ApiBase = NormalizeApiBase(request.ApiBase ?? previousApiBase);
+        current.ApiBase = provider.ApiBase;
+        current.Model = NormalizeOptional(request.Model) ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(current.Model)
+            && !provider.Models.Contains(current.Model, StringComparer.OrdinalIgnoreCase))
+        {
+            provider.Models.Add(current.Model);
+        }
+
+        var activeKey = GetActiveKey(current, provider);
+        var authorityChanged = !HasSameCredentialAuthority(previousApiBase, provider.ApiBase);
+        if (request.ClearApiKey || (authorityChanged && request.ApiKey is null))
+        {
+            if (activeKey is not null)
+            {
+                activeKey.ProtectedApiKey = null;
+            }
+        }
+        else if (request.ApiKey is not null)
+        {
+            if (activeKey is null)
+            {
+                activeKey = new AiSettingsStore.AiApiKeyStorage
+                {
+                    Id = AiSettingsStore.DefaultKeyId,
+                    Name = "Default"
+                };
+                provider.ApiKeys.Add(activeKey);
+                current.ActiveKeyId = activeKey.Id;
+            }
+
+            activeKey.ProtectedApiKey = ProtectOptionalSecret(request.ApiKey);
+        }
+
+        current.ProtectedApiKey = activeKey?.ProtectedApiKey;
+        current.SavedApiBases = NormalizeSavedApiBases(request.SavedApiBases, current.ApiBase);
+    }
+
+    private static string? ProtectOptionalSecret(string value)
+    {
+        var normalized = value.Trim();
+        return normalized.Length == 0 ? null : AiSettingsStore.ProtectSecret(normalized);
+    }
+
+    private static List<string> NormalizeModels(IEnumerable<string>? models)
+    {
+        return (models ?? [])
+            .Select(NormalizeOptional)
+            .Where(model => model is not null)
+            .Select(model => model!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private static string ResolveExistingId(
+        string? requested,
+        string current,
+        IEnumerable<string> availableIds,
+        bool allowEmpty = false)
+    {
+        var ids = availableIds.ToList();
+        var requestedId = NormalizeOptional(requested);
+        var selected = ids.FirstOrDefault(id => string.Equals(id, requestedId, StringComparison.OrdinalIgnoreCase))
+            ?? ids.FirstOrDefault(id => string.Equals(id, current, StringComparison.OrdinalIgnoreCase))
+            ?? ids.FirstOrDefault();
+        if (selected is null && !allowEmpty)
+        {
+            throw new InvalidOperationException("当前 AI 配置引用了不存在的项目。");
+        }
+
+        return selected ?? string.Empty;
     }
 
     private static string NormalizeApiBase(string? value)
@@ -275,16 +489,42 @@ internal sealed class AiSettingsService : IAiSettingsService
         return result;
     }
 
-    private string RequireApiBase(AiSettingsStore.AiSettingsStorage settings)
+    private static bool HasSameCredentialAuthority(string currentApiBase, string nextApiBase)
     {
-        var baseUrl = NormalizeApiBase(settings.ApiBase);
+        return Uri.TryCreate(currentApiBase, UriKind.Absolute, out var current)
+            && Uri.TryCreate(nextApiBase, UriKind.Absolute, out var next)
+            && string.Equals(current.Scheme, next.Scheme, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(current.IdnHost, next.IdnHost, StringComparison.OrdinalIgnoreCase)
+            && current.Port == next.Port;
+    }
+
+    private static Uri RequireApiBaseUri(AiSettingsStore.AiSettingsStorage settings)
+    {
+        var baseUrl = NormalizeApiBase(GetActiveProvider(settings).ApiBase);
         if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri)
-            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            || !string.IsNullOrEmpty(uri.UserInfo)
+            || !string.IsNullOrEmpty(uri.Query)
+            || !string.IsNullOrEmpty(uri.Fragment))
         {
-            throw new InvalidOperationException("API 基础地址必须是 http:// 或 https:// 绝对地址。");
+            throw new InvalidOperationException("API 基础地址必须是不含用户信息、查询参数或片段的绝对地址。");
         }
 
-        return baseUrl;
+        var isHttps = string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+        var isLoopbackHttp = string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+            && uri.IsLoopback;
+        if (!isHttps && !isLoopbackHttp)
+        {
+            throw new InvalidOperationException("远程 AI 供应商必须使用 HTTPS；HTTP 仅允许本机回环地址。");
+        }
+
+        return new Uri($"{uri.GetLeftPart(UriPartial.Path).TrimEnd('/')}/", UriKind.Absolute);
+    }
+
+    private static string BuildEndpoint(
+        AiSettingsStore.AiSettingsStorage settings,
+        string relativePath)
+    {
+        return new Uri(RequireApiBaseUri(settings), relativePath).AbsoluteUri;
     }
 
     private HttpRequestMessage CreateJsonRequest(
@@ -302,7 +542,8 @@ internal sealed class AiSettingsService : IAiSettingsService
     private HttpRequestMessage CreateRequest(AiSettingsStore.AiSettingsStorage settings, HttpMethod method, string url)
     {
         var request = new HttpRequestMessage(method, url);
-        var apiKey = _store.UnprotectSecret(settings.ProtectedApiKey);
+        var provider = GetActiveProvider(settings);
+        var apiKey = _store.UnprotectSecret(GetActiveKey(settings, provider)?.ProtectedApiKey);
         if (!string.IsNullOrWhiteSpace(apiKey))
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
@@ -376,14 +617,28 @@ internal sealed class AiSettingsService : IAiSettingsService
         }
     }
 
-    private static string BuildHttpErrorMessage(HttpResponseMessage response, string body)
+    private string BuildHttpErrorMessage(
+        AiSettingsStore.AiSettingsStorage settings,
+        HttpResponseMessage response,
+        string body)
     {
         var details = ExtractOpenAiError(body);
         if (string.IsNullOrWhiteSpace(details))
         {
-            details = string.IsNullOrWhiteSpace(body)
-                ? response.ReasonPhrase
-                : body;
+            details = response.ReasonPhrase ?? "上游服务返回错误";
+        }
+
+        var provider = GetActiveProvider(settings);
+        var apiKey = _store.UnprotectSecret(GetActiveKey(settings, provider)?.ProtectedApiKey);
+        if (!string.IsNullOrWhiteSpace(apiKey))
+        {
+            details = details.Replace(apiKey, "[REDACTED]", StringComparison.Ordinal);
+        }
+
+        details = details.Trim();
+        if (details.Length > 512)
+        {
+            details = $"{details[..512]}...";
         }
 
         return $"HTTP {(int)response.StatusCode}: {details}";

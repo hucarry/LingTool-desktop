@@ -1,6 +1,8 @@
 function Copy-PortablePythonRuntime(
     [string]$pythonDir,
-    [string]$archivePath
+    [string]$archivePath,
+    [string]$version = "3.12.10",
+    [string]$runtime = "win-x64"
 ) {
     if (Test-Path $pythonDir) {
         Remove-Item $pythonDir -Recurse -Force
@@ -26,6 +28,9 @@ function Copy-PortablePythonRuntime(
 
     New-Item -ItemType Directory -Path (Join-Path $pythonDir "Lib\site-packages") -Force | Out-Null
     New-Item -ItemType Directory -Path (Join-Path $pythonDir "Scripts") -Force | Out-Null
+
+    # Enrich bundled embeddable Python with Tkinter support
+    Ensure-PortablePythonTkinter -pythonDir $pythonDir -version $version -runtime $runtime
 }
 
 # Kept for callers that explicitly provide a vetted, non-Conda full install.

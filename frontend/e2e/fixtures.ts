@@ -84,10 +84,28 @@ export async function installMockBridge(
                   type: 'aiSettings',
                   settings: {
                     isCloudModelEnabled: false,
-                    apiBase: '',
-                    hasApiKey: false,
-                    model: '',
-                    savedApiBases: [],
+                    apiBase: 'https://api.example.com/v1',
+                    hasApiKey: true,
+                    model: 'mock-model',
+                    savedApiBases: ['https://api.example.com/v1'],
+                    activeProviderId: 'mock-provider',
+                    activeKeyId: 'mock-key',
+                    providers: [
+                      {
+                        id: 'mock-provider',
+                        name: 'Mock AI',
+                        apiBase: 'https://api.example.com/v1',
+                        apiKeys: [
+                          {
+                            id: 'mock-key',
+                            name: 'Test Key',
+                            maskedValue: 'sk-****test',
+                            hasValue: true,
+                          },
+                        ],
+                        models: ['mock-model'],
+                      },
+                    ],
                   },
                 },
                 requestId

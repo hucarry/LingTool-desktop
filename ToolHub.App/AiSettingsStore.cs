@@ -8,6 +8,10 @@ namespace ToolHub.App;
 
 internal sealed class AiSettingsStore
 {
+    internal const int CurrentSchemaVersion = 2;
+    internal const string DefaultProviderId = "default";
+    internal const string DefaultKeyId = "default";
+
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("ToolHub.AiSettings.v1");
     private static readonly string[] DefaultApiBases =
     [
@@ -50,7 +54,17 @@ internal sealed class AiSettingsStore
                 return CreateDefaultSettings();
             }
 
-            return ReadSettingsFile(_settingsFilePath);
+            var settings = ReadSettingsFile(_settingsFilePath, out var migrated);
+            if (migrated)
+            {
+                SaveSettingsFile(settings);
+            }
+
+            return settings;
+        }
+        catch (UnsupportedSchemaException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -60,7 +74,7 @@ internal sealed class AiSettingsStore
                 try
                 {
                     _logger.LogWarning(ex, "Failed to read AI settings. Recovering from backup.");
-                    var recovered = ReadSettingsFile(backupPath);
+                    var recovered = ReadSettingsFile(backupPath, out _);
                     SaveSettingsFile(recovered, createBackup: false);
                     return recovered;
                 }
@@ -82,6 +96,8 @@ internal sealed class AiSettingsStore
 
     private void SaveSettingsFile(AiSettingsStorage settings, bool createBackup)
     {
+        NormalizeSettings(settings);
+
         var directory = Path.GetDirectoryName(_settingsFilePath);
         if (!string.IsNullOrWhiteSpace(directory))
         {
@@ -101,23 +117,97 @@ internal sealed class AiSettingsStore
         );
     }
 
-    private AiSettingsStorage ReadSettingsFile(string path)
+    private AiSettingsStorage ReadSettingsFile(string path, out bool migrated)
     {
         var json = File.ReadAllText(path, Encoding.UTF8);
         var settings = JsonSerializer.Deserialize<AiSettingsStorage>(json, _jsonOptions)
             ?? throw new JsonException("AI settings root cannot be null.");
-        if (settings.SchemaVersion > 1)
+        if (settings.SchemaVersion > CurrentSchemaVersion)
         {
-            throw new InvalidDataException(
-                $"AI settings schema version {settings.SchemaVersion} is newer than supported version 1."
+            throw new UnsupportedSchemaException(
+                $"AI settings schema version {settings.SchemaVersion} is newer than supported version {CurrentSchemaVersion}."
             );
         }
 
-        settings.SchemaVersion = 1;
+        migrated = settings.SchemaVersion < CurrentSchemaVersion;
+        NormalizeSettings(settings);
+        return settings;
+    }
+
+    private static void NormalizeSettings(AiSettingsStorage settings)
+    {
         settings.ApiBase = NormalizeApiBase(settings.ApiBase);
         settings.Model = settings.Model?.Trim() ?? string.Empty;
         settings.SavedApiBases = NormalizeSavedApiBases(settings.SavedApiBases, settings.ApiBase);
-        return settings;
+
+        if (settings.Providers is null || settings.Providers.Count == 0)
+        {
+            var legacyKey = string.IsNullOrWhiteSpace(settings.ProtectedApiKey)
+                ? []
+                : new List<AiApiKeyStorage>
+                {
+                    new()
+                    {
+                        Id = DefaultKeyId,
+                        Name = "Default",
+                        ProtectedApiKey = settings.ProtectedApiKey
+                    }
+                };
+            settings.Providers =
+            [
+                new AiProviderStorage
+                {
+                    Id = DefaultProviderId,
+                    Name = "Default",
+                    ApiBase = settings.ApiBase,
+                    ApiKeys = legacyKey,
+                    Models = string.IsNullOrWhiteSpace(settings.Model) ? [] : [settings.Model]
+                }
+            ];
+        }
+
+        settings.Providers = settings.Providers
+            .Where(provider => provider is not null)
+            .Select(NormalizeProvider)
+            .GroupBy(provider => provider.Id, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
+            .ToList();
+        if (settings.Providers.Count == 0)
+        {
+            settings.Providers.Add(new AiProviderStorage
+            {
+                Id = DefaultProviderId,
+                Name = "Default",
+                ApiBase = settings.ApiBase,
+                Models = string.IsNullOrWhiteSpace(settings.Model) ? [] : [settings.Model]
+            });
+        }
+
+        var activeProvider = settings.Providers.FirstOrDefault(provider =>
+            string.Equals(provider.Id, settings.ActiveProviderId, StringComparison.OrdinalIgnoreCase))
+            ?? settings.Providers[0];
+        settings.ActiveProviderId = activeProvider.Id;
+
+        var activeKey = activeProvider.ApiKeys.FirstOrDefault(key =>
+            string.Equals(key.Id, settings.ActiveKeyId, StringComparison.OrdinalIgnoreCase));
+        if (activeKey is null && activeProvider.ApiKeys.Count > 0)
+        {
+            activeKey = activeProvider.ApiKeys[0];
+        }
+
+        settings.ActiveKeyId = activeKey?.Id ?? string.Empty;
+        settings.ApiBase = activeProvider.ApiBase;
+        settings.ProtectedApiKey = activeKey?.ProtectedApiKey;
+        if (!string.IsNullOrWhiteSpace(settings.Model)
+            && !activeProvider.Models.Contains(settings.Model, StringComparer.OrdinalIgnoreCase))
+        {
+            activeProvider.Models.Add(settings.Model);
+        }
+
+        settings.SavedApiBases = NormalizeSavedApiBases(
+            settings.SavedApiBases.Concat(settings.Providers.Select(provider => provider.ApiBase)),
+            settings.ApiBase);
+        settings.SchemaVersion = CurrentSchemaVersion;
     }
 
     public static string ProtectSecret(string value)
@@ -161,11 +251,47 @@ internal sealed class AiSettingsStore
     {
         return new AiSettingsStorage
         {
-            SchemaVersion = 1,
+            SchemaVersion = CurrentSchemaVersion,
             ApiBase = DefaultApiBases[0],
             Model = "gpt-3.5-turbo",
-            SavedApiBases = DefaultApiBases.ToList()
+            SavedApiBases = DefaultApiBases.ToList(),
+            ActiveProviderId = DefaultProviderId,
+            Providers =
+            [
+                new AiProviderStorage
+                {
+                    Id = DefaultProviderId,
+                    Name = "OpenAI",
+                    ApiBase = DefaultApiBases[0],
+                    Models = ["gpt-3.5-turbo"]
+                }
+            ]
         };
+    }
+
+    private static AiProviderStorage NormalizeProvider(AiProviderStorage provider)
+    {
+        provider.Id = NormalizeOptional(provider.Id) ?? Guid.NewGuid().ToString("N");
+        provider.Name = NormalizeOptional(provider.Name) ?? provider.Id;
+        provider.ApiBase = NormalizeApiBase(provider.ApiBase);
+        provider.ApiKeys = (provider.ApiKeys ?? [])
+            .Where(key => key is not null)
+            .Select(key =>
+            {
+                key.Id = NormalizeOptional(key.Id) ?? Guid.NewGuid().ToString("N");
+                key.Name = NormalizeOptional(key.Name) ?? key.Id;
+                return key;
+            })
+            .GroupBy(key => key.Id, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
+            .ToList();
+        provider.Models = (provider.Models ?? [])
+            .Select(NormalizeOptional)
+            .Where(model => model is not null)
+            .Select(model => model!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return provider;
     }
 
     private static string NormalizeApiBase(string? value)
@@ -196,7 +322,7 @@ internal sealed class AiSettingsStore
 
     public sealed class AiSettingsStorage
     {
-        public int SchemaVersion { get; set; } = 1;
+        public int SchemaVersion { get; set; } = CurrentSchemaVersion;
 
         public bool IsCloudModelEnabled { get; set; }
 
@@ -207,5 +333,41 @@ internal sealed class AiSettingsStore
         public string Model { get; set; } = string.Empty;
 
         public List<string> SavedApiBases { get; set; } = new();
+
+        public string ActiveProviderId { get; set; } = string.Empty;
+
+        public string ActiveKeyId { get; set; } = string.Empty;
+
+        public List<AiProviderStorage> Providers { get; set; } = new();
     }
+
+    public sealed class AiProviderStorage
+    {
+        public string Id { get; set; } = string.Empty;
+
+        public string Name { get; set; } = string.Empty;
+
+        public string ApiBase { get; set; } = string.Empty;
+
+        public bool IsEnabled { get; set; } = true;
+
+        public List<AiApiKeyStorage> ApiKeys { get; set; } = new();
+
+        public List<string> Models { get; set; } = new();
+    }
+
+    public sealed class AiApiKeyStorage
+    {
+        public string Id { get; set; } = string.Empty;
+
+        public string Name { get; set; } = string.Empty;
+
+        public bool IsEnabled { get; set; } = true;
+
+        public string? ProtectedApiKey { get; set; }
+
+        public List<string> Models { get; set; } = new();
+    }
+
+    private sealed class UnsupportedSchemaException(string message) : Exception(message);
 }

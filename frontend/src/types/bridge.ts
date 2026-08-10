@@ -51,6 +51,23 @@ export interface SaveAiSettingsRequest {
   clearApiKey?: boolean;
   model?: string;
   savedApiBases?: string[];
+  activeProviderId?: string;
+  activeKeyId?: string;
+  providers?: AiProviderInput[];
+}
+
+export interface AiProviderInput {
+  id: string;
+  name: string;
+  apiBase?: string;
+  apiKeys?: AiApiKeyInput[];
+  models?: string[];
+}
+
+export interface AiApiKeyInput {
+  id: string;
+  name: string;
+  apiKey?: string;
 }
 
 export interface TestAiConnectionRequest {

@@ -23,7 +23,10 @@ public sealed class MessageRouter : IMessageRouter
         var baseMessage = JsonSerializer.Deserialize<IncomingMessage>(rawMessage, context.JsonOptions);
         if (string.IsNullOrWhiteSpace(baseMessage?.Type))
         {
-            _logger.LogWarning("Rejected bridge message without type field. RawMessage={RawMessage}", rawMessage);
+            _logger.LogWarning(
+                "Rejected bridge message without type field. PayloadLength={PayloadLength}",
+                rawMessage.Length
+            );
             context.SendMessage(new ErrorMessage(
                 BridgeErrorMessages.MessageMissingTypeField,
                 code: BridgeErrorCodes.InvalidRequest,

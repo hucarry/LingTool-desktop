@@ -199,7 +199,7 @@ function Invoke-PublishPythonBundle(
     Write-Info "Bundled Python source: $($bundledPython.ArchivePath)"
 
     $null = Run-Step "Bundle dedicated Python runtime" {
-        Copy-PortablePythonRuntime -pythonDir $portablePythonDir -archivePath $bundledPython.ArchivePath
+        Copy-PortablePythonRuntime -pythonDir $portablePythonDir -archivePath $bundledPython.ArchivePath -version $portablePythonVersion -runtime $runtime
     }
 
     if ($bundlePortablePip) {
