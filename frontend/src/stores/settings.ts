@@ -92,6 +92,11 @@ export const useSettingsStore = defineStore('settings', () => {
         return;
       }
 
+      bridge.send({
+        type: 'setWindowTheme',
+        theme: nextTheme,
+      });
+
       try {
         window.localStorage.setItem(THEME_KEY, nextTheme);
       } catch {

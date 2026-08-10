@@ -26,6 +26,7 @@ describe('tools store', () => {
 
     const settings = useSettingsStore();
     settings.setDefaultNodePath('C:/Node/node.exe');
+    sendSpy.mockClear();
 
     const store = useToolsStore();
     store.handleToolsMessage({
@@ -62,6 +63,7 @@ describe('tools store', () => {
     setExternalSender(sendSpy);
 
     const store = useToolsStore();
+    sendSpy.mockClear();
     store.openUrlTool('docs');
 
     expect(sendSpy).toHaveBeenCalledTimes(1);
@@ -78,6 +80,7 @@ describe('tools store', () => {
     setExternalSender(sendSpy);
 
     const store = useToolsStore();
+    sendSpy.mockClear();
     store.pickAddToolRuntime('C:/Python', 'python');
 
     expect(sendSpy).toHaveBeenCalledTimes(1);

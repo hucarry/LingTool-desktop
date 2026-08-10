@@ -48,7 +48,8 @@ function Install-PortablePip(
     $commandArgs = @(
         $script,
         "--disable-pip-version-check",
-        "--no-warn-script-location"
+        "--no-warn-script-location",
+        "--no-cache-dir"
     )
 
     $pipArgs = @($pipArgs)
@@ -115,8 +116,8 @@ function Install-PortablePip(
 function Invoke-PythonCommand([string]$pythonExe, [string[]]$arguments) {
     $hasNativePreference = $null -ne (Get-Variable PSNativeCommandUseErrorActionPreference -ErrorAction SilentlyContinue)
     if ($hasNativePreference) {
-        $previousPreference = $script:PSNativeCommandUseErrorActionPreference
-        $script:PSNativeCommandUseErrorActionPreference = $false
+        $previousPreference = $PSNativeCommandUseErrorActionPreference
+        $PSNativeCommandUseErrorActionPreference = $false
     }
 
     try {
@@ -128,7 +129,7 @@ function Invoke-PythonCommand([string]$pythonExe, [string[]]$arguments) {
     }
     finally {
         if ($hasNativePreference) {
-            $script:PSNativeCommandUseErrorActionPreference = $previousPreference
+            $PSNativeCommandUseErrorActionPreference = $previousPreference
         }
     }
 }
@@ -136,8 +137,8 @@ function Invoke-PythonCommand([string]$pythonExe, [string[]]$arguments) {
 function Test-PythonModuleCommand([string]$pythonExe, [string[]]$arguments) {
     $hasNativePreference = $null -ne (Get-Variable PSNativeCommandUseErrorActionPreference -ErrorAction SilentlyContinue)
     if ($hasNativePreference) {
-        $previousPreference = $script:PSNativeCommandUseErrorActionPreference
-        $script:PSNativeCommandUseErrorActionPreference = $false
+        $previousPreference = $PSNativeCommandUseErrorActionPreference
+        $PSNativeCommandUseErrorActionPreference = $false
     }
 
     try {
@@ -149,12 +150,12 @@ function Test-PythonModuleCommand([string]$pythonExe, [string[]]$arguments) {
     }
     finally {
         if ($hasNativePreference) {
-            $script:PSNativeCommandUseErrorActionPreference = $previousPreference
+            $PSNativeCommandUseErrorActionPreference = $previousPreference
         }
     }
 }
 
-function Ensure-FullPythonPip(
+function Ensure-PortablePythonPip(
     [string]$pythonDir,
     [string]$getPipScriptPath,
     [string]$pipIndexUrl,
@@ -169,16 +170,6 @@ function Ensure-FullPythonPip(
         return
     }
 
-    Write-Info "pip not found in copied Python runtime. Bootstrapping with ensurepip."
-
-    $ensurepipExitCode = Invoke-PythonCommand -pythonExe $pythonExe -arguments @("-m", "ensurepip", "--upgrade")
-    if ($ensurepipExitCode -ne 0) {
-        Write-Warn "ensurepip exited with code $ensurepipExitCode. Falling back to get-pip.py."
-    }
-
-    if (Test-PythonModuleCommand -pythonExe $pythonExe -arguments @("-m", "pip", "--version")) {
-        return
-    }
-
+    Write-Info "pip not found in dedicated runtime. Bootstrapping with get-pip.py."
     Install-PortablePip -pythonDir $pythonDir -getPipScriptPath $getPipScriptPath -pipIndexUrl $pipIndexUrl -pipArgs $pipArgs
 }

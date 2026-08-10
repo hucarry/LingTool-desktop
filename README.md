@@ -1,6 +1,6 @@
 # ToolHub Desktop
 
-本项目是一个面向 Windows 的本地工具管理平台，用于统一管理和运行 Python、Node、命令行、可执行文件与 URL 工具。桌面宿主基于 `Photino.NET`，前端基于 `Vue 3 + Vite + Pinia`，工具配置通过根目录 `tools.json` 管理。
+本项目是一个面向 Windows 的本地工具管理平台，用于统一管理和运行 Python、Node、命令行、可执行文件与 URL 工具。桌面宿主基于 `Photino.NET`，前端基于 `Vue 3 + Vite + Pinia`，工具注册表持久化到根目录 `tools.db`。
 
 长期维护约束与模块边界见 [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)。
 
@@ -13,7 +13,7 @@
 
 ## 技术栈
 
-- `.NET 8`
+- `.NET 10 LTS`
 - `Photino.NET`
 - `Vue 3`
 - `TypeScript`
@@ -24,7 +24,7 @@
 ## 功能概览
 
 - 支持工具类型：`python`、`node`、`command`、`executable`、`url`
-- 支持通过 `tools.json` 维护工具定义
+- 支持 SQLite 工具注册表与运行历史，并自动迁移旧 `tools.json`
 - 支持 `argsTemplate` 动态参数模板
 - 支持直接运行工具并查看输出日志
 - 支持在内置终端中运行工具并保留交互
@@ -57,7 +57,7 @@ npm run build
 Copy-Item .\tools.example.json .\tools.json
 ```
 
-`tools.json` 已加入 `.gitignore`，适合保存本机路径和私有工具配置。
+首次启动会把 `tools.json` 导入 `tools.db` 并保留备份。两者均适合保存本机路径和私有工具配置，不应提交到仓库。
 
 ### 3. 启动桌面应用
 
@@ -142,6 +142,8 @@ npm run dev
 ```powershell
 cd frontend
 npm test
+npm run install:e2e
+npm run test:e2e
 ```
 
 执行前端代码规范检查（ESLint）：
@@ -204,7 +206,7 @@ npm run generate:bridge-types
 2. 后端 `Debug` 编译
 3. 宿主回归检查
 4. `dotnet publish`
-5. 可选打包便携 Python 与 pip
+5. 可选下载并打包 python.org 官方 embeddable Python 与 pip
 
 直接发布：
 
@@ -222,6 +224,9 @@ npm run generate:bridge-types
 .\publish.ps1 -OpenOutput
 .\publish.ps1 -NoBundlePortablePython
 .\publish.ps1 -NoBundlePortablePip
+.\publish.ps1 -PortablePythonVersion 3.12.10
+.\publish.ps1 -PortablePythonZipPath C:\runtime\python-3.12.10-embed-amd64.zip
+.\publish.ps1 -MaxPortablePythonSizeMB 350
 ```
 
 推荐发布命令：
@@ -236,20 +241,25 @@ npm run generate:bridge-types
 
 当前发布规范以 [`publish.ps1`](./publish.ps1) 为准，核心约束如下：
 
-- 仅支持 Windows 运行时，发布 RID 应使用 `win-*`
+- 仅支持 Windows 运行时，发布 RID 可使用 `win-x64`、`win-x86` 或 `win-arm64`
 - 发布时必须分发整个输出目录，不能只拷贝单个 `.exe`
-- `tools.json` 应放在发布目录内，与应用一起分发
-- 工具的 `path`、`cwd`、`runtimePath` 优先使用相对路径，基准目录为 `tools.json` 所在目录
+- `tools.db` 应放在发布目录内，与应用一起分发；首次部署也可放置 `tools.json` 作为导入源
+- 工具的 `path`、`cwd`、`runtimePath` 优先使用相对路径，基准目录为注册表所在目录
 - 若启用便携 Python 打包，推荐 Python 工具写法为 `runtimePath: "python\\python.exe"`
+- 默认 Python 来源是 python.org 官方 embeddable ZIP，不复制本机 Conda、venv 或完整 Python 安装；可用 `-PortablePythonZipPath` 指向预先校验的离线 ZIP
+- 便携运行时只包含标准库、pip 和后续安装到 `python` 目录的包，发布前应检查 `release-manifest.txt` 和目录体积
+- 发布默认设置 350 MB 的 Python 体积门禁，超过时失败；可用 `-MaxPortablePythonSizeMB` 显式调整
 - 若未打包 Python，则 Python 工具必须依赖目标机器已有解释器，或显式指定其他有效 `runtimePath`
-- `publish.ps1` 不会自动打包 Node.js；Node 工具仍依赖目标机器的 `node.exe` 或显式 `runtimePath`
 - 若启用便携 Python 且启用 pip，pip 仅保证安装到发布目录下的 `.\\python`
+- `publish.ps1` 不会自动打包 Node.js；Node 工具仍依赖目标机器的 `node.exe` 或显式 `runtimePath`
+
+工具执行的信任边界、路径检查、配置导入风险和权限建议见 [`docs/SECURITY_MODEL.md`](./docs/SECURITY_MODEL.md)。
 
 发布完成后，输出目录内会生成 `release-manifest.txt`，用于记录本次发布使用的运行时和分发约束。
 
-## tools.json 配置
+## 工具注册表配置
 
-应用运行时读取根目录 `tools.json` 作为工具注册表。
+应用运行时以根目录 `tools.db` 作为工具注册表。旧版 `tools.json` 会在首次运行时自动导入；后续 JSON 文件仅作为兼容镜像，不再是事实源。
 
 最小示例：
 
@@ -350,13 +360,13 @@ sequenceDiagram
 - 后端 `Messages.cs` 中定义的桥接类型常量会自动通过脚本同步生成前端的 TypeScript 声明，保证类型安全。
 
 ### 3. 后端服务分层
-- **IToolRegistry**：负责 `tools.json` 工具定义的读写持久化、完整性校验。
+- **IToolRegistry**：负责 SQLite 工具定义的事务持久化、迁移和完整性校验。
 - **IProcessManager**：负责直接拉起子进程进行静默运行，并实时截获 StdOut/StdErr 重定向回前端。
 - **ITerminalManager**：通过 `Pty.Net` 构建底层伪终端，支持运行交互式脚本并实现多端分屏及 Resize。
 - **IPythonPackageService**：负责自适应 Python 解释器查找和 pip 依赖库版本查询、安装及卸载。
 
 ### 4. 宿主模型边界
-- **ToolDefinition**：持久化配置模型（与 `tools.json` 格式直接对应）。
+- **ToolDefinition**：工具持久化模型；复杂参数以 JSON 列保存在 SQLite 中。
 - **ToolItem**：前端视图模型（含路径存在状态及有效性校验回显）。
 - **RunnableTool**：运行时最小模型（剥离冗余校验，直接提供可执行进程所需的精简配置）。
 
@@ -372,9 +382,9 @@ npm install
 npm run build
 ```
 
-### 为什么仓库里没有提交 `tools.json`
+### 为什么仓库里没有提交 `tools.json` / `tools.db`
 
-因为该文件通常包含本机路径、解释器路径和私有工具配置，不适合直接提交到仓库。
+因为这些文件通常包含本机路径、解释器路径和私有工具配置，不适合直接提交到仓库。
 
 ### 工具显示路径异常或不可用
 

@@ -129,6 +129,11 @@ public sealed class GetAppDefaultsRequest : IncomingMessage
 {
 }
 
+public sealed class SetWindowThemeRequest : IncomingMessage
+{
+    public string Theme { get; set; } = string.Empty;
+}
+
 public sealed class ExportDiagnosticBundleRequest : IncomingMessage
 {
     public string? OutputDirectory { get; set; }

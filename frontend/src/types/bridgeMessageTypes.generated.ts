@@ -24,6 +24,7 @@ export const BRIDGE_MESSAGE_TYPES = {
   TERMINAL_RESIZE: 'terminalResize',
   STOP_TERMINAL: 'stopTerminal',
   GET_APP_DEFAULTS: 'getAppDefaults',
+  SET_WINDOW_THEME: 'setWindowTheme',
   EXPORT_DIAGNOSTIC_BUNDLE: 'exportDiagnosticBundle',
   GET_AI_SETTINGS: 'getAiSettings',
   SAVE_AI_SETTINGS: 'saveAiSettings',

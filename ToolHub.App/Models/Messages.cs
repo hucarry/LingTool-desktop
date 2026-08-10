@@ -22,6 +22,7 @@ public static class BridgeMessageTypes
     public const string TerminalResize = "terminalResize";
     public const string StopTerminal = "stopTerminal";
     public const string GetAppDefaults = "getAppDefaults";
+    public const string SetWindowTheme = "setWindowTheme";
     public const string ExportDiagnosticBundle = "exportDiagnosticBundle";
     public const string GetAiSettings = "getAiSettings";
     public const string SaveAiSettings = "saveAiSettings";

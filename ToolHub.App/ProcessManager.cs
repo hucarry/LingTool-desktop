@@ -14,12 +14,13 @@ public sealed class ProcessManager : IProcessManager
     private readonly ProcessManagerOptions _options;
     private readonly ConcurrentDictionary<string, RunContext> _runs = new();
     private readonly Action<object> _sendMessage;
+    private readonly RunHistoryStore? _historyStore;
     private readonly ILogger<ProcessManager> _logger;
 
     private bool _disposed;
 
     public ProcessManager(Action<object> sendMessage, ILogger<ProcessManager>? logger = null)
-        : this(sendMessage, new ProcessManagerOptions(), logger)
+        : this(sendMessage, new ProcessManagerOptions(), historyStore: null, logger)
     {
     }
 
@@ -27,9 +28,19 @@ public sealed class ProcessManager : IProcessManager
         Action<object> sendMessage,
         ProcessManagerOptions options,
         ILogger<ProcessManager>? logger = null)
+        : this(sendMessage, options, historyStore: null, logger)
+    {
+    }
+
+    internal ProcessManager(
+        Action<object> sendMessage,
+        ProcessManagerOptions options,
+        RunHistoryStore? historyStore,
+        ILogger<ProcessManager>? logger = null)
     {
         _sendMessage = sendMessage;
         _options = options;
+        _historyStore = historyStore;
         _logger = logger ?? NullLogger<ProcessManager>.Instance;
     }
 
@@ -67,6 +78,8 @@ public sealed class ProcessManager : IProcessManager
             resolvedCommand.WorkingDirectory
         );
 
+        PersistRun(run);
+
         HookProcessEvents(context);
         _sendMessage(new RunStartedMessage(ProcessRunUtilities.CloneRun(run)));
 
@@ -74,6 +87,7 @@ public sealed class ProcessManager : IProcessManager
         {
             process.Start();
             run.Pid = process.Id;
+            PersistRun(run);
 
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
@@ -96,6 +110,7 @@ public sealed class ProcessManager : IProcessManager
 
             _sendMessage(new ErrorMessage(ProcessErrorMessages.FailedToStartTool(tool.Name), ex.Message));
             _sendMessage(new RunStatusMessage(ProcessRunUtilities.CloneRun(run)));
+            PersistRun(run);
             ProcessRunUtilities.DisposeProcessSafe(process);
         }
 
@@ -126,10 +141,28 @@ public sealed class ProcessManager : IProcessManager
 
     public IReadOnlyList<RunInfo> GetRuns()
     {
-        return _runs.Values
+        var inMemory = _runs.Values
             .Select(context => ProcessRunUtilities.CloneRun(context.Run))
-            .OrderByDescending(run => run.StartTime)
-            .ToList();
+            .ToDictionary(run => run.RunId, StringComparer.Ordinal);
+
+        if (_historyStore is null)
+        {
+            return inMemory.Values.OrderByDescending(run => run.StartTime).ToList();
+        }
+
+        try
+        {
+            foreach (var persisted in _historyStore.GetRecent(_options.MaxCompletedRunHistory))
+            {
+                inMemory.TryAdd(persisted.RunId, persisted);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to read persisted tool run history.");
+        }
+
+        return inMemory.Values.OrderByDescending(run => run.StartTime).ToList();
     }
 
     public void Dispose()
@@ -166,6 +199,15 @@ public sealed class ProcessManager : IProcessManager
             }
 
             ProcessRunUtilities.DisposeProcessSafe(context.Process, _logger);
+            if (context.Run.EndTime is null)
+            {
+                lock (context.SyncRoot)
+                {
+                    context.Run.Status = RunStates.Stopped;
+                    context.Run.EndTime = DateTimeOffset.UtcNow;
+                }
+                PersistRun(context.Run);
+            }
         }
     }
 
@@ -225,6 +267,7 @@ public sealed class ProcessManager : IProcessManager
         }
 
         _sendMessage(new RunStatusMessage(ProcessRunUtilities.CloneRun(run)));
+        PersistRun(run);
         _logger.LogInformation(
             "Tool run {RunId} finished with status {Status} and exit code {ExitCode}.",
             run.RunId,
@@ -245,6 +288,27 @@ public sealed class ProcessManager : IProcessManager
         if (_disposed)
         {
             throw new ObjectDisposedException(nameof(ProcessManager));
+        }
+    }
+
+    private void PersistRun(RunInfo run)
+    {
+        if (_historyStore is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _historyStore.Upsert(run);
+            if (run.EndTime is not null)
+            {
+                _historyStore.TrimCompleted(_options.MaxCompletedRunHistory);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to persist tool run history for {RunId}.", run.RunId);
         }
     }
 

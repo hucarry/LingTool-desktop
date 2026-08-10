@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ToolHub.App.Tests;
@@ -20,6 +21,10 @@ public sealed class DiagnosticBundleServiceTests
         Directory.CreateDirectory(outputDirectory);
         Directory.CreateDirectory(logDirectory);
         File.WriteAllText(toolsFilePath, """{"tools":[]}""");
+        new ToolRegistryFileStore(
+            toolsFilePath,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        ).EnsureExists();
         File.WriteAllText(runtimeLogPath, """{"level":"Information"}""");
         File.WriteAllText(startupErrorPath, "startup error");
 
@@ -41,6 +46,7 @@ public sealed class DiagnosticBundleServiceTests
 
             Assert.Contains("manifest/host-info.json", entries);
             Assert.Contains("config/tools.json", entries);
+            Assert.Contains("config/tools.db", entries);
             Assert.Contains("logs/startup-error.log", entries);
             Assert.Contains($"logs/runtime/{Path.GetFileName(runtimeLogPath)}", entries);
         }

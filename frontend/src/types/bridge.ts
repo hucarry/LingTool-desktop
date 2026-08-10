@@ -29,6 +29,11 @@ export interface GetAppDefaultsRequest {
   type: typeof BRIDGE_MESSAGE_TYPES.GET_APP_DEFAULTS;
 }
 
+export interface SetWindowThemeRequest {
+  type: typeof BRIDGE_MESSAGE_TYPES.SET_WINDOW_THEME;
+  theme: 'dark' | 'light';
+}
+
 export interface ExportDiagnosticBundleRequest {
   type: typeof BRIDGE_MESSAGE_TYPES.EXPORT_DIAGNOSTIC_BUNDLE;
   outputDirectory?: string;
@@ -170,6 +175,7 @@ export interface StopTerminalRequest {
 
 type FrontMessagePayload =
   | GetAppDefaultsRequest
+  | SetWindowThemeRequest
   | ExportDiagnosticBundleRequest
   | GetAiSettingsRequest
   | SaveAiSettingsRequest

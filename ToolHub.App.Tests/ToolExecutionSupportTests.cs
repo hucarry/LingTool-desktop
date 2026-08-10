@@ -68,6 +68,32 @@ public sealed class ToolExecutionSupportTests
     }
 
     [Fact]
+    public void TryResolveRunnableTool_ShouldRejectStaleExecutionPath()
+    {
+        var sent = new List<object>();
+        var missingPath = Path.Combine(Path.GetTempPath(), $"toolhub-missing-{Guid.NewGuid():N}.py");
+        var view = new ToolItem
+        {
+            Id = "stale",
+            Name = "Stale Tool",
+            Type = "python",
+            Path = missingPath,
+            Cwd = Path.GetTempPath(),
+            PathExists = true,
+            Valid = true
+        };
+        var support = new ToolExecutionSupport(new StubRegistry(view));
+        var context = CreateContext(sent);
+
+        var resolved = support.TryResolveRunnableTool(context, view.Id, out _);
+
+        Assert.False(resolved);
+        var error = Assert.IsType<ErrorMessage>(sent.Single());
+        Assert.Equal(ToolErrorMessages.ToolExecutionPathChanged(view.Name), error.Message);
+        Assert.Contains(missingPath, Assert.IsType<string>(error.Details));
+    }
+
+    [Fact]
     public void TryBuildResolvedRunCommand_ShouldComposeCommandRun()
     {
         var sent = new List<object>();

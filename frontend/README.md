@@ -1,5 +1,36 @@
-# Vue 3 + TypeScript + Vite
+# ToolHub frontend
 
-This template should help get you started developing with Vue 3 and TypeScript in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+Vue 3 frontend for the ToolHub Photino desktop host.
 
-Learn more about the recommended Project Setup and IDE Support in the [Vue Docs TypeScript Guide](https://vuejs.org/guide/typescript/overview.html#project-setup).
+## Development
+
+```powershell
+npm ci
+npm run dev
+```
+
+Unit tests and static checks:
+
+```powershell
+npm test
+npm run lint
+npm run build
+```
+
+## UI end-to-end tests
+
+The Playwright suite runs the real Vite application in Chromium and injects a deterministic
+in-memory implementation of the Photino `window.external` bridge. It covers adding a tool,
+starting and stopping a tool terminal, Python package installation and removal, and closing the
+UI while a background operation is active.
+
+Install Chromium once, then run the suite:
+
+```powershell
+npm run install:e2e
+npm run test:e2e
+```
+
+Use `npm run test:e2e:headed` when debugging UI interactions. Native window shutdown and process
+cleanup remain host responsibilities and are covered by the .NET shutdown tests; the Playwright
+close test protects the browser-side lifecycle from unload hangs.

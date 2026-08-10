@@ -47,6 +47,16 @@ jobs:
         shell: powershell
         run: npm test
 
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        shell: powershell
+        run: npm run install:e2e
+
+      - name: Run UI end-to-end tests
+        working-directory: frontend
+        shell: powershell
+        run: npm run test:e2e
+
       - name: Build frontend
         working-directory: frontend
         shell: powershell
@@ -71,7 +81,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Download frontend artifacts
         uses: actions/download-artifact@v4
@@ -109,7 +119,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Check C# formatting
         run: dotnet format --verify-no-changes --verbosity diagnostic
@@ -127,7 +137,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -145,12 +155,7 @@ jobs:
 
       - name: Publish application
         shell: powershell
-        run: |
-          dotnet publish ToolHub.App/ToolHub.App.csproj `
-            --configuration Release `
-            --runtime win-x64 `
-            --self-contained true `
-            --output ./publish/win-x64
+        run: .\publish.ps1 -Runtime win-x64 -Configuration Release -OutputRoot publish -NoFrontendInstall -NoFrontendBuild -NoHostRegression
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4

@@ -17,7 +17,7 @@ MessageRouter -> feature MessageHandlers
         |
 Registry / Process / Terminal / Python / AI / Diagnostics services
         |
-tools.json / AppData / child processes / PTY / HTTP
+tools.db / AppData / child processes / PTY / HTTP
 ```
 
 项目采用模块化单体。当前规模下不拆分后端程序集；功能代码按 Catalog、Execution、Terminal、Python、AI、Diagnostics 归属，只有出现独立发布、跨应用复用或团队所有权边界时才拆程序集。
@@ -71,9 +71,9 @@ MessageHandler 禁止直接使用未跟踪的 `Task.Run`。AI、Python、终端�
 
 ## 本地持久化
 
-`tools.json` 使用 `schemaVersion`。读取旧版本时只能通过显式、幂等的迁移步骤升级；遇到未来版本必须拒绝加载，避免旧程序破坏新数据。
+`tools.db` 是工具注册表和运行历史的唯一事实源，使用 SQLite WAL 和事务写入；`metadata.schemaVersion` 与 `runHistorySchemaVersion` 控制显式、幂等的数据库迁移，遇到未来版本必须拒绝加载。首次启动会导入同目录的旧 `tools.json` 并保留 `tools.json.bak`。异常退出时残留的 `running` 记录在下次启动标记为失败，已完成历史按配置数量裁剪。
 
-配置保存必须使用同目录临时文件、落盘刷新和原子替换，并保留 `.bak`。读取主文件失败时可从有效备份恢复。不要用普通 `File.WriteAllText` 直接覆盖用户配置。
+`tools.json` 仅作为向后兼容和诊断用镜像。镜像损坏时必须从 SQLite 重建，禁止用旧 JSON 或备份反向覆盖已有数据库。诊断包通过 SQLite Backup API 导出一致性快照，不能直接复制可能仍有 WAL 数据的数据库文件。
 
 工具路径允许合法的父目录相对路径。ToolHub 是本地命令启动器，路径是否可执行由运行时投影验证；不要把 `..` 字符串检查当作安全边界。
 
@@ -92,6 +92,7 @@ dotnet test .\ToolHub.App.Tests\ToolHub.App.Tests.csproj
 
 Set-Location frontend
 npm test
+npm run test:e2e
 npm run lint
 npm run format:check
 npm run build

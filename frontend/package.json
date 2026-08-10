@@ -12,9 +12,13 @@
     "preview": "vite preview",
     "pretest": "npm run generate:bridge-types",
     "test": "vitest run",
-    "lint": "eslint src --max-warnings=0",
-    "format": "prettier --write \"src/**/*.{ts,vue,css,html}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,vue,css,html}\"",
+    "pretest:e2e": "npm run generate:bridge-types",
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed",
+    "install:e2e": "playwright install chromium",
+    "lint": "eslint src e2e playwright.config.ts --max-warnings=0",
+    "format": "prettier --write \"src/**/*.{ts,vue,css,html}\" \"e2e/**/*.ts\" playwright.config.ts",
+    "format:check": "prettier --check \"src/**/*.{ts,vue,css,html}\" \"e2e/**/*.ts\" playwright.config.ts",
     "audit": "npm audit --audit-level=high"
   },
   "dependencies": {
@@ -28,6 +32,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.62.1",
     "@types/node": "^24.13.3",
     "@vitejs/plugin-vue": "^6.0.8",
     "@vue/test-utils": "^2.4.11",

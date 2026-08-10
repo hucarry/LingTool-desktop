@@ -8,6 +8,7 @@ param(
     [bool]$BundlePortablePip = $true,
     [string]$PortablePythonVersion = "3.12.10",
     [string]$PortablePythonZipPath = "",
+    [int]$MaxPortablePythonSizeMB = 350,
     [string]$GetPipScriptPath = "",
     [string]$PortablePipIndexUrl = "",
     [string[]]$PortablePipArgs = @(),
@@ -45,6 +46,7 @@ function Resolve-PublishOptions {
         [switch]$AllowCondaPythonSource,
         [string]$PortablePythonZipPath,
         [string]$PortablePythonVersion,
+        [int]$MaxPortablePythonSizeMB,
         [string]$GetPipScriptPath,
         [string]$PortablePipIndexUrl,
         [string[]]$PortablePipArgs
@@ -58,6 +60,7 @@ function Resolve-PublishOptions {
         AllowCondaPythonSource = [bool]$AllowCondaPythonSource
         PortablePythonZipPath = $PortablePythonZipPath
         PortablePythonVersion = $PortablePythonVersion
+        MaxPortablePythonSizeMB = $MaxPortablePythonSizeMB
         GetPipScriptPath = $GetPipScriptPath
         PortablePipIndexUrl = $PortablePipIndexUrl
         PortablePipArgs = @($PortablePipArgs)
@@ -71,8 +74,8 @@ function Resolve-PublishOptions {
         $resolved.BundlePortablePip = $false
     }
 
-    if ($resolved.Runtime -notlike "win-*") {
-        throw "publish.ps1 only supports Windows runtimes. Use win-x64, win-x86, or another win-* RID."
+    if ($resolved.Runtime -notin @('win-x64', 'win-x86', 'win-arm64')) {
+        throw "publish.ps1 supports win-x64, win-x86 and win-arm64 runtimes."
     }
 
     if (-not $resolved.BundlePortablePython -and $resolved.BundlePortablePip) {
@@ -80,12 +83,27 @@ function Resolve-PublishOptions {
         $resolved.BundlePortablePip = $false
     }
 
-    if ($resolved.BundlePortablePython -and -not [string]::IsNullOrWhiteSpace($resolved.PortablePythonZipPath)) {
-        Write-Warn "PortablePythonZipPath is ignored. publish.ps1 now bundles a full Python installation directory instead of an embed zip."
+    if ($resolved.BundlePortablePython -and $resolved.PortablePythonVersion -notmatch '^3\.(?:1[2-9]|[2-9]\d)\.\d+$') {
+        throw "PortablePythonVersion must be a Python 3 patch release with an embeddable runtime (3.12 or newer)."
     }
 
-    if ($resolved.BundlePortablePython -and $resolved.PortablePythonVersion -ne "3.12.10") {
-        Write-Warn "PortablePythonVersion is ignored. The bundled Python version now follows the selected full Python source installation."
+    if ($resolved.BundlePortablePython -and $resolved.MaxPortablePythonSizeMB -le 0) {
+        throw "MaxPortablePythonSizeMB must be greater than zero."
+    }
+
+    if ($resolved.BundlePortablePython -and $resolved.AllowCondaPythonSource) {
+        Write-Warn "AllowCondaPythonSource is deprecated and ignored. Publish always uses a dedicated embeddable Python runtime."
+        $resolved.AllowCondaPythonSource = $false
+    }
+
+    if ($resolved.BundlePortablePython -and
+        -not [string]::IsNullOrWhiteSpace($resolved.BundledPythonSourcePath) -and
+        -not [string]::IsNullOrWhiteSpace($resolved.PortablePythonZipPath)) {
+        throw "Specify only -PortablePythonZipPath. BundledPythonSourcePath is a deprecated compatibility alias."
+    }
+
+    if ($resolved.BundlePortablePython -and -not [string]::IsNullOrWhiteSpace($resolved.BundledPythonSourcePath)) {
+        Write-Warn "BundledPythonSourcePath is deprecated; use PortablePythonZipPath with an embeddable ZIP."
     }
 
     if (-not $resolved.BundlePortablePython -and -not [string]::IsNullOrWhiteSpace($resolved.BundledPythonSourcePath)) {
@@ -163,6 +181,10 @@ function Invoke-PublishPythonBundle(
     [bool]$bundlePortablePip,
     [string]$outputDir,
     [string]$bundledPythonSourcePath,
+    [string]$portablePythonZipPath,
+    [string]$portablePythonVersion,
+    [string]$runtime,
+    [int]$maxPortablePythonSizeMB,
     [string]$getPipScriptPath,
     [string]$portablePipIndexUrl,
     [string[]]$portablePipArgs
@@ -172,18 +194,27 @@ function Invoke-PublishPythonBundle(
     }
 
     $portablePythonDir = Join-Path $outputDir "python"
-    $bundledPython = Resolve-FullPythonSource $bundledPythonSourcePath
-    Write-Info "Bundled Python source: $($bundledPython.PythonExe)"
+    $zipSource = if (-not [string]::IsNullOrWhiteSpace($portablePythonZipPath)) { $portablePythonZipPath } else { $bundledPythonSourcePath }
+    $bundledPython = Resolve-PortablePythonSource -manualZipPath $zipSource -version $portablePythonVersion -runtime $runtime
+    Write-Info "Bundled Python source: $($bundledPython.ArchivePath)"
 
-    $null = Run-Step "Bundle full Python runtime" {
-        Copy-FullPythonRuntime -pythonDir $portablePythonDir -sourcePythonRoot $bundledPython.PythonRoot
+    $null = Run-Step "Bundle dedicated Python runtime" {
+        Copy-PortablePythonRuntime -pythonDir $portablePythonDir -archivePath $bundledPython.ArchivePath
     }
 
     if ($bundlePortablePip) {
         $null = Run-Step "Ensure pip in bundled Python" {
-            Ensure-FullPythonPip -pythonDir $portablePythonDir -getPipScriptPath $getPipScriptPath -pipIndexUrl $portablePipIndexUrl -pipArgs $portablePipArgs
+            Ensure-PortablePythonPip -pythonDir $portablePythonDir -getPipScriptPath $getPipScriptPath -pipIndexUrl $portablePipIndexUrl -pipArgs $portablePipArgs
         }
     }
+
+    $runtimeBytes = (Get-ChildItem -Path $portablePythonDir -File -Recurse | Measure-Object -Property Length -Sum).Sum
+    $runtimeSizeMB = [Math]::Round($runtimeBytes / 1MB, 2)
+    Write-Info "Bundled Python size: $runtimeSizeMB MB (limit: $maxPortablePythonSizeMB MB)"
+    if ($runtimeSizeMB -gt $maxPortablePythonSizeMB) {
+        throw "Bundled Python is $runtimeSizeMB MB, exceeding MaxPortablePythonSizeMB=$maxPortablePythonSizeMB. Check the runtime source and packaged dependencies."
+    }
+    $bundledPython | Add-Member -NotePropertyName RuntimeSizeMB -NotePropertyValue $runtimeSizeMB
 
     return $bundledPython
 }
@@ -211,12 +242,19 @@ function Get-PythonSourceSummary([object]$bundledPython) {
         return ""
     }
 
-    $pythonExeProperty = $bundledPython.PSObject.Properties["PythonExe"]
-    if ($null -eq $pythonExeProperty -or [string]::IsNullOrWhiteSpace([string]$pythonExeProperty.Value)) {
+    $archiveProperty = $bundledPython.PSObject.Properties["ArchivePath"]
+    if ($null -eq $archiveProperty -or [string]::IsNullOrWhiteSpace([string]$archiveProperty.Value)) {
         return ""
     }
 
-    return [string]$pythonExeProperty.Value
+    return [string]$archiveProperty.Value
+}
+
+function Get-PythonSizeSummary([object]$bundledPython) {
+    if ($null -eq $bundledPython) { return "" }
+    $sizeProperty = $bundledPython.PSObject.Properties["RuntimeSizeMB"]
+    if ($null -eq $sizeProperty) { return "" }
+    return [string]$sizeProperty.Value
 }
 
 $resolvedPublishOptions = Resolve-PublishOptions `
@@ -229,6 +267,7 @@ $resolvedPublishOptions = Resolve-PublishOptions `
     -AllowCondaPythonSource:$AllowCondaPythonSource `
     -PortablePythonZipPath $PortablePythonZipPath `
     -PortablePythonVersion $PortablePythonVersion `
+    -MaxPortablePythonSizeMB $MaxPortablePythonSizeMB `
     -GetPipScriptPath $GetPipScriptPath `
     -PortablePipIndexUrl $PortablePipIndexUrl `
     -PortablePipArgs $PortablePipArgs
@@ -261,18 +300,24 @@ $bundledPython = Invoke-PublishPythonBundle `
     -bundlePortablePip $resolvedPublishOptions.BundlePortablePip `
     -outputDir $outputDir `
     -bundledPythonSourcePath $resolvedPublishOptions.BundledPythonSourcePath `
+    -portablePythonZipPath $resolvedPublishOptions.PortablePythonZipPath `
+    -portablePythonVersion $resolvedPublishOptions.PortablePythonVersion `
+    -runtime $resolvedPublishOptions.Runtime `
+    -maxPortablePythonSizeMB $resolvedPublishOptions.MaxPortablePythonSizeMB `
     -getPipScriptPath $resolvedPublishOptions.GetPipScriptPath `
     -portablePipIndexUrl $resolvedPublishOptions.PortablePipIndexUrl `
     -portablePipArgs $resolvedPublishOptions.PortablePipArgs
 
 $bundledPythonSourceExe = if ($resolvedPublishOptions.BundlePortablePython) { Get-PythonSourceSummary $bundledPython } else { "" }
+$bundledPythonSizeMB = if ($resolvedPublishOptions.BundlePortablePython) { Get-PythonSizeSummary $bundledPython } else { "" }
 Write-ReleaseManifest `
     -outputDir $outputDir `
     -runtime $resolvedPublishOptions.Runtime `
     -configuration $Configuration `
     -bundlePortablePython:$resolvedPublishOptions.BundlePortablePython `
     -bundlePortablePip:$resolvedPublishOptions.BundlePortablePip `
-    -pythonSourceExe $bundledPythonSourceExe
+    -pythonSourceExe $bundledPythonSourceExe `
+    -pythonRuntimeSizeMB $bundledPythonSizeMB
 
 Assert-PublishOutput -outputDir $outputDir -bundlePortablePython:$resolvedPublishOptions.BundlePortablePython
 

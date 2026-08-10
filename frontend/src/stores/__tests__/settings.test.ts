@@ -20,15 +20,25 @@ describe('settings store', () => {
   });
 
   it('applies and persists theme changes', async () => {
+    const sendSpy = vi.fn();
+    setExternalSender(sendSpy);
     const store = useSettingsStore();
 
     expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(JSON.parse(sendSpy.mock.calls[0]![0]!)).toMatchObject({
+      type: 'setWindowTheme',
+      theme: 'dark',
+    });
 
     store.setTheme('light');
     await nextTick();
 
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(window.localStorage.getItem('toolhub.theme')).toBe('light');
+    expect(JSON.parse(sendSpy.mock.calls.at(-1)![0]!)).toMatchObject({
+      type: 'setWindowTheme',
+      theme: 'light',
+    });
   });
 
   it('persists locale and default runtime paths', async () => {
@@ -77,6 +87,7 @@ describe('settings store', () => {
     setExternalSender(sendSpy);
 
     const store = useSettingsStore();
+    sendSpy.mockClear();
     store.exportDiagnosticBundle();
 
     expect(store.diagnosticsExporting).toBe(true);

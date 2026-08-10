@@ -14,6 +14,7 @@ internal static class BridgeErrorMessages
     internal const string StopTerminalMissingTerminalId = "stopTerminal request is missing terminalId.";
     internal const string InstallPythonPackageMissingPackageName = "installPythonPackage request is missing packageName.";
     internal const string UninstallPythonPackageMissingPackageName = "uninstallPythonPackage request is missing packageName.";
+    internal const string InvalidWindowTheme = "setWindowTheme request must specify dark or light.";
 
     internal static string UnsupportedMessageType(string type) => $"Unsupported message type: {type}";
 }

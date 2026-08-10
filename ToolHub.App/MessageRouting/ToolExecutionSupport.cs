@@ -26,7 +26,44 @@ internal sealed class ToolExecutionSupport(IToolRegistry registry)
             return false;
         }
 
+        if (!TryValidateExecutionPaths(view, out var pathError))
+        {
+            context.SendMessage(new ErrorMessage(ToolErrorMessages.ToolExecutionPathChanged(view.Name), pathError));
+            return false;
+        }
+
         tool = CreateRunnableTool(view);
+        return true;
+    }
+
+    private static bool TryValidateExecutionPaths(ToolItem tool, out string? error)
+    {
+        error = null;
+
+        if (tool.Type is "python" or "node" or "executable")
+        {
+            if (!Path.IsPathRooted(tool.Path) || !File.Exists(tool.Path))
+            {
+                error = $"Executable or script path does not exist: {tool.Path}";
+                return false;
+            }
+        }
+
+        if (!string.Equals(tool.Type, "url", StringComparison.OrdinalIgnoreCase)
+            && (string.IsNullOrWhiteSpace(tool.Cwd) || !Directory.Exists(tool.Cwd)))
+        {
+            error = $"Working directory does not exist: {tool.Cwd}";
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(tool.RuntimePath)
+            && Path.IsPathRooted(tool.RuntimePath)
+            && !File.Exists(tool.RuntimePath))
+        {
+            error = $"Runtime path does not exist: {tool.RuntimePath}";
+            return false;
+        }
+
         return true;
     }
 

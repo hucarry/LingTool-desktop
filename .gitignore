@@ -24,6 +24,10 @@ dist/
 dist-ssr/
 tools.json
 tools.local.json
+*.bak
+tools.db
+tools.db-shm
+tools.db-wal
 run_error.txt
 
 # IDE and local tooling

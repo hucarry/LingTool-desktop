@@ -102,6 +102,7 @@ internal static class AppBootstrap
                 jsonOptions,
                 shutdownCoordinator,
                 serviceProvider.GetRequiredService<IFileDialogService>(),
+                serviceProvider.GetRequiredService<WindowThemeService>(),
                 SendMessage,
                 loggerFactory
             );

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Serilog;
+using ToolHub.App.Configuration;
 
 namespace ToolHub.App;
 
@@ -40,9 +41,12 @@ internal static class AppServiceRegistration
         );
         services.AddSingleton<IAiSettingsService, AiSettingsService>();
         services.AddSingleton<IFileDialogService>(_ => new AppDialogPicker(appRoot));
+        services.AddSingleton(_ => new RunHistoryStore(Path.ChangeExtension(toolsFilePath, ".db")));
         services.AddSingleton<IProcessManager>(provider =>
             new ProcessManager(
                 provider.GetRequiredService<Action<object>>(),
+                new ProcessManagerOptions(),
+                provider.GetRequiredService<RunHistoryStore>(),
                 provider.GetRequiredService<ILogger<ProcessManager>>()
             )
         );
@@ -54,7 +58,9 @@ internal static class AppServiceRegistration
         );
         services.AddSingleton<BackgroundTaskSupervisor>();
         services.AddSingleton<ToolExecutionSupport>();
+        services.AddSingleton<WindowThemeService>();
         services.AddSingleton<IMessageRouteRegistrar, AppMessageHandlers>();
+        services.AddSingleton<IMessageRouteRegistrar, WindowThemeMessageHandlers>();
         services.AddSingleton<IMessageRouteRegistrar, ToolCatalogMessageHandlers>();
         services.AddSingleton<IMessageRouteRegistrar, ToolExecutionMessageHandlers>();
         services.AddSingleton<IMessageRouteRegistrar, PythonMessageHandlers>();

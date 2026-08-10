@@ -14,5 +14,7 @@ internal static class ToolErrorMessages
 
     internal static string ToolInvalid(string toolName) => $"Tool is invalid: {toolName}";
 
+    internal static string ToolExecutionPathChanged(string toolName) => $"Tool execution path is no longer valid: {toolName}";
+
     internal static string ToolCannotBeOpenedAsUrl(string toolName) => $"Tool cannot be opened as URL: {toolName}";
 }

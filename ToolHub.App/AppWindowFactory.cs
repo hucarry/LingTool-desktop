@@ -12,6 +12,7 @@ internal static class AppWindowFactory
         JsonSerializerOptions jsonOptions,
         AppShutdownCoordinator shutdownCoordinator,
         IFileDialogService dialogPicker,
+        WindowThemeService windowThemeService,
         Action<object> sendMessage,
         ILoggerFactory loggerFactory
     )
@@ -28,6 +29,7 @@ internal static class AppWindowFactory
             {
                 if (sender is PhotinoWindow createdWindow)
                 {
+                    windowThemeService.Attach(createdWindow.WindowHandle);
                     TryApplyWindowIcon(createdWindow);
                 }
             })

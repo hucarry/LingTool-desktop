@@ -78,7 +78,7 @@ public sealed class ToolRegistryFileStoreTests
     }
 
     [Fact]
-    public void Read_ShouldRecoverFromBackup_WhenPrimaryFileIsCorrupt()
+    public void Read_ShouldRebuildCorruptJsonMirrorFromSqlite()
     {
         var root = Path.Combine(Path.GetTempPath(), "toolhub-filestore-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -110,8 +110,7 @@ public sealed class ToolRegistryFileStoreTests
 
             var recovered = store.Read();
 
-            Assert.Single(recovered.Tools);
-            Assert.Equal("original", recovered.Tools[0].Id);
+            Assert.Empty(recovered.Tools);
             Assert.Contains("\"schemaVersion\": 1", File.ReadAllText(toolsFilePath));
         }
         finally
@@ -138,6 +137,68 @@ public sealed class ToolRegistryFileStoreTests
             var error = Assert.Throws<InvalidDataException>(() => store.Read());
 
             Assert.Contains("newer than supported", error.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void EnsureExists_ShouldMigrateLegacyJsonToSqlite_AndCreateBackup()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "toolhub-filestore-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+
+        try
+        {
+            var toolsFilePath = Path.Combine(root, "tools.json");
+            File.WriteAllText(toolsFilePath, """
+                {"schemaVersion":1,"tools":[{"id":"legacy","name":"Legacy","type":"command","path":"echo"}]}
+                """);
+
+            var store = new ToolRegistryFileStore(toolsFilePath, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            store.EnsureExists();
+            var parsed = store.Read();
+
+            Assert.True(File.Exists(Path.Combine(root, "tools.db")));
+            Assert.True(File.Exists(toolsFilePath + ".bak"));
+            var tool = Assert.Single(parsed.Tools);
+            Assert.Equal("legacy", tool.Id);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Save_ShouldRollbackTransaction_WhenAConstraintFails()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "toolhub-filestore-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+
+        try
+        {
+            var toolsFilePath = Path.Combine(root, "tools.json");
+            var store = new ToolRegistryFileStore(toolsFilePath, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            store.Save(new ToolRegistryFile
+            {
+                Tools = [new ToolDefinition { Id = "baseline", Name = "Baseline", Type = "command", Path = "echo" }]
+            });
+
+            Assert.ThrowsAny<Exception>(() => store.Save(new ToolRegistryFile
+            {
+                Tools =
+                [
+                    new ToolDefinition { Id = "duplicate", Name = "First", Type = "command", Path = "echo" },
+                    new ToolDefinition { Id = "DUPLICATE", Name = "Second", Type = "command", Path = "echo" }
+                ]
+            }));
+
+            var persisted = store.Read();
+            var tool = Assert.Single(persisted.Tools);
+            Assert.Equal("baseline", tool.Id);
         }
         finally
         {

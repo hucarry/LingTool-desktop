@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -57,6 +58,12 @@ internal sealed class DiagnosticBundleService : IDiagnosticBundleService
             cancellationToken
         );
         entryCount += TryAddFile(archive, _toolsFilePath, "config/tools.json", cancellationToken);
+        entryCount += TryAddSqliteSnapshot(
+            archive,
+            Path.ChangeExtension(_toolsFilePath, ".db"),
+            "config/tools.db",
+            cancellationToken
+        );
         entryCount += TryAddFile(
             archive,
             Path.Combine(AppContext.BaseDirectory, "startup-error.log"),
@@ -117,6 +124,8 @@ internal sealed class DiagnosticBundleService : IDiagnosticBundleService
             AppRoot = _appRoot,
             ToolsFilePath = _toolsFilePath,
             ToolsFileExists = File.Exists(_toolsFilePath),
+            ToolsDatabasePath = Path.ChangeExtension(_toolsFilePath, ".db"),
+            ToolsDatabaseExists = File.Exists(Path.ChangeExtension(_toolsFilePath, ".db")),
             RuntimeLogDirectory = AppLogging.ResolveLogDirectory(),
             Framework = RuntimeInformation.FrameworkDescription,
             OSDescription = RuntimeInformation.OSDescription,
@@ -198,6 +207,63 @@ internal sealed class DiagnosticBundleService : IDiagnosticBundleService
         {
             _logger.LogWarning(ex, "Skipped inaccessible diagnostic file {SourcePath}.", sourcePath);
             return 0;
+        }
+    }
+
+    private int TryAddSqliteSnapshot(
+        ZipArchive archive,
+        string databasePath,
+        string entryName,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!File.Exists(databasePath))
+        {
+            return 0;
+        }
+
+        var snapshotPath = Path.Combine(
+            Path.GetTempPath(),
+            $"toolhub-diagnostics-{Guid.NewGuid():N}.db"
+        );
+
+        try
+        {
+            using var source = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = databasePath,
+                Mode = SqliteOpenMode.ReadOnly,
+                Pooling = false
+            }.ToString());
+            using var destination = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = snapshotPath,
+                Mode = SqliteOpenMode.ReadWriteCreate,
+                Pooling = false
+            }.ToString());
+            source.Open();
+            destination.Open();
+            source.BackupDatabase(destination);
+            destination.Close();
+            source.Close();
+
+            return TryAddFile(archive, snapshotPath, entryName, cancellationToken);
+        }
+        catch (SqliteException ex)
+        {
+            _logger.LogWarning(ex, "Skipped unreadable tool registry database {DatabasePath}.", databasePath);
+            return 0;
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(snapshotPath);
+            }
+            catch (IOException ex)
+            {
+                _logger.LogDebug(ex, "Could not delete temporary diagnostic database snapshot {SnapshotPath}.", snapshotPath);
+            }
         }
     }
 }
