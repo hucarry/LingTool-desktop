@@ -15,6 +15,122 @@ const isEdgeCollapsed = ref(false);
 
 const dragStart = { x: 0, y: 0, origX: 0, origY: 0 };
 
+// ------------------------
+// 悬浮球拖拽贴边与位置持久化保存
+// ------------------------
+const BUBBLE_SIZE = 38;
+const MARGIN = 16;
+const BUBBLE_STORAGE_KEY = 'toolhub.ai_chat_bubble_position';
+
+const bubblePos = reactive({ x: 0, y: 0 });
+const isBubbleDragging = ref(false);
+const bubbleDragStart = { x: 0, y: 0, origX: 0, origY: 0, moveDist: 0 };
+
+function loadBubblePosition() {
+  const defaultX = window.innerWidth - BUBBLE_SIZE - MARGIN;
+  const defaultY = window.innerHeight - BUBBLE_SIZE - MARGIN;
+
+  try {
+    const raw = localStorage.getItem(BUBBLE_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
+        const maxX = Math.max(MARGIN, window.innerWidth - BUBBLE_SIZE - MARGIN);
+        const maxY = Math.max(MARGIN, window.innerHeight - BUBBLE_SIZE - MARGIN);
+        bubblePos.x = Math.max(MARGIN, Math.min(parsed.x, maxX));
+        bubblePos.y = Math.max(MARGIN, Math.min(parsed.y, maxY));
+        return;
+      }
+    }
+  } catch (e) {
+    console.warn('Failed to parse saved bubble position:', e);
+  }
+
+  bubblePos.x = defaultX;
+  bubblePos.y = defaultY;
+}
+
+function saveBubblePosition() {
+  try {
+    localStorage.setItem(BUBBLE_STORAGE_KEY, JSON.stringify({ x: bubblePos.x, y: bubblePos.y }));
+  } catch (e) {
+    console.warn('Failed to save bubble position:', e);
+  }
+}
+
+function snapBubbleToEdge() {
+  const maxX = window.innerWidth - BUBBLE_SIZE - MARGIN;
+  const maxY = window.innerHeight - BUBBLE_SIZE - MARGIN;
+
+  const distLeft = bubblePos.x - MARGIN;
+  const distRight = maxX - bubblePos.x;
+
+  if (distLeft < distRight) {
+    bubblePos.x = MARGIN;
+  } else {
+    bubblePos.x = maxX;
+  }
+
+  bubblePos.y = Math.max(MARGIN, Math.min(bubblePos.y, maxY));
+  saveBubblePosition();
+}
+
+function onBubbleMouseDown(e: MouseEvent) {
+  if (e.button !== 0) return;
+  isBubbleDragging.value = false;
+  bubbleDragStart.x = e.clientX;
+  bubbleDragStart.y = e.clientY;
+  bubbleDragStart.origX = bubblePos.x;
+  bubbleDragStart.origY = bubblePos.y;
+  bubbleDragStart.moveDist = 0;
+
+  window.addEventListener('mousemove', onBubbleMouseMove);
+  window.addEventListener('mouseup', onBubbleMouseUp);
+}
+
+function onBubbleMouseMove(e: MouseEvent) {
+  const dx = e.clientX - bubbleDragStart.x;
+  const dy = e.clientY - bubbleDragStart.y;
+  const dist = Math.hypot(dx, dy);
+  bubbleDragStart.moveDist = dist;
+
+  if (dist > 4) {
+    isBubbleDragging.value = true;
+  }
+
+  const maxX = window.innerWidth - BUBBLE_SIZE;
+  const maxY = window.innerHeight - BUBBLE_SIZE;
+
+  bubblePos.x = Math.max(0, Math.min(bubbleDragStart.origX + dx, maxX));
+  bubblePos.y = Math.max(0, Math.min(bubbleDragStart.origY + dy, maxY));
+}
+
+function onBubbleMouseUp() {
+  window.removeEventListener('mousemove', onBubbleMouseMove);
+  window.removeEventListener('mouseup', onBubbleMouseUp);
+
+  if (bubbleDragStart.moveDist < 5) {
+    toggleOpen();
+  } else {
+    snapBubbleToEdge();
+  }
+
+  setTimeout(() => {
+    isBubbleDragging.value = false;
+  }, 50);
+}
+
+function handleWindowResize() {
+  const maxX = Math.max(MARGIN, window.innerWidth - BUBBLE_SIZE - MARGIN);
+  const maxY = Math.max(MARGIN, window.innerHeight - BUBBLE_SIZE - MARGIN);
+  if (bubblePos.x > maxX / 2) {
+    bubblePos.x = maxX;
+  } else {
+    bubblePos.x = MARGIN;
+  }
+  bubblePos.y = Math.max(MARGIN, Math.min(bubblePos.y, maxY));
+}
+
 const aiSettingsStore = useAiSettingsStore();
 const { t } = useI18n();
 const {
@@ -160,9 +276,13 @@ function regenerateLastResponse(): void {
 }
 
 onMounted(() => {
-  position.x = window.innerWidth - 360;
+  loadBubblePosition();
+
+  position.x = window.innerWidth - 360 - 20;
   position.y = window.innerHeight - 560;
   snapState.value = 'right';
+
+  window.addEventListener('resize', handleWindowResize);
 
   // 欢迎语
   setTimeout(() => {
@@ -179,6 +299,28 @@ function toggleOpen() {
   isOpen.value = !isOpen.value;
   if (isOpen.value) {
     isEdgeCollapsed.value = false;
+    const panelWidth = isExpandedWidth.value ? 780 : 360;
+    const panelHeight = 520;
+
+    let targetX =
+      bubblePos.x < window.innerWidth / 2
+        ? Math.max(MARGIN, bubblePos.x)
+        : Math.min(window.innerWidth - panelWidth - MARGIN, bubblePos.x + BUBBLE_SIZE - panelWidth);
+
+    let targetY = Math.min(
+      window.innerHeight - panelHeight - MARGIN,
+      Math.max(MARGIN, bubblePos.y + BUBBLE_SIZE - panelHeight)
+    );
+
+    position.x = Math.max(MARGIN, targetX);
+    position.y = Math.max(MARGIN, targetY);
+
+    if (bubblePos.x < window.innerWidth / 2) {
+      snapState.value = 'left';
+    } else {
+      snapState.value = 'right';
+    }
+
     scrollToBottom();
   }
 }
@@ -366,16 +508,22 @@ async function handleSendFromInput() {
 
 <template>
   <div class="ai-chat-widget">
-    <!-- 悬浮收缩球 -->
+    <!-- 悬浮收缩球（支持沿屏幕边缘自由拖动与位置记忆） -->
     <Transition name="fade-scale">
       <div
         v-show="!isOpen"
-        class="fixed bottom-6 right-6 z-90 flex h-9.5 w-9.5 cursor-pointer items-center justify-center rounded-full bg-linear-to-tr from-accent to-blue-500 text-white shadow-2xl transition-all duration-300 hover:scale-110 hover:shadow-accent/30 active:scale-95"
-        @click="toggleOpen"
+        :style="{ left: bubblePos.x + 'px', top: bubblePos.y + 'px' }"
+        class="fixed z-90 flex h-9.5 w-9.5 cursor-move select-none items-center justify-center rounded-full bg-linear-to-tr from-accent to-blue-500 text-white shadow-2xl hover:scale-110 hover:shadow-accent/40 active:scale-95 touch-none"
+        :class="
+          isBubbleDragging
+            ? 'transition-none scale-105 shadow-accent/50'
+            : 'transition-[left,top,transform] duration-300 ease-out'
+        "
+        @mousedown="onBubbleMouseDown"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
-          class="h-4.5 w-4.5"
+          class="h-4.5 w-4.5 pointer-events-none"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -500,7 +648,7 @@ async function handleSendFromInput() {
                 </div>
                 <div class="flex flex-col gap-1 min-w-0 flex-1">
                   <div
-                    class="rounded-md rounded-tl-xs border border-border/30 bg-sidebar/80 px-3 py-2 text-[0.875rem] leading-relaxed text-foreground shadow-xs whitespace-pre-wrap break-words"
+                    class="rounded-md rounded-tl-xs border border-border/30 bg-sidebar/80 px-2.5 py-1.5 text-xs leading-relaxed text-foreground shadow-xs whitespace-pre-wrap break-words"
                   >
                     {{ msg.content }}
                   </div>
@@ -537,7 +685,7 @@ async function handleSendFromInput() {
               <!-- User Message -->
               <div v-else class="flex items-end justify-end gap-2.5 pl-8">
                 <div
-                  class="rounded-md rounded-tr-xs bg-accent px-3 py-2 text-[0.875rem] leading-relaxed text-white shadow-xs whitespace-pre-wrap break-words"
+                  class="rounded-md rounded-tr-xs bg-accent px-2.5 py-1.5 text-xs leading-relaxed text-white shadow-xs whitespace-pre-wrap break-words"
                 >
                   {{ msg.content }}
                 </div>
@@ -552,7 +700,7 @@ async function handleSendFromInput() {
                 AI
               </div>
               <div
-                class="flex items-center gap-1.5 rounded-md rounded-tl-xs border border-border/30 bg-sidebar/80 px-3 py-2 text-[0.875rem] text-foreground shadow-xs"
+                class="flex items-center gap-1.5 rounded-md rounded-tl-xs border border-border/30 bg-sidebar/80 px-2.5 py-1.5 text-xs text-foreground shadow-xs"
               >
                 <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-current"></span>
                 <span
@@ -683,7 +831,7 @@ async function handleSendFromInput() {
               <textarea
                 v-model="inputMessage"
                 rows="2"
-                class="w-full resize-none bg-transparent px-1 py-1 text-[0.875rem] text-foreground outline-none placeholder:text-muted/60"
+                class="w-full resize-none bg-transparent px-1 py-1 text-xs text-foreground outline-none placeholder:text-muted/60"
                 :placeholder="t('aiChat.placeholder')"
                 @keyup.enter.exact.prevent="handleSendFromInput"
               ></textarea>

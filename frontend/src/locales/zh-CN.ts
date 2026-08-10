@@ -86,6 +86,7 @@ export const zhCNMessages = {
   'tools.noMatch': '没有匹配的工具',
   'tools.edit': '编辑',
   'tools.editSelected': '编辑所选',
+  'tools.delete': '删除',
   'tools.deleteSelected': '删除所选',
   'tools.selected': '已选',
   'tools.confirmDeleteTitle': '批量删除',

@@ -3,7 +3,6 @@ import { computed, defineAsyncComponent, ref, watch } from 'vue';
 
 import ToolCard from './tools/ToolCard.vue';
 import ToolListToolbar from './tools/ToolListToolbar.vue';
-import ToolSelectionBar from './tools/ToolSelectionBar.vue';
 import UiButton from './ui/UiButton.vue';
 import { useI18n } from '../composables/useI18n';
 import type { AddToolPayload, ToolItem } from '../types';
@@ -67,13 +66,6 @@ const visibleTools = computed(() => {
 
 const selectedCount = computed(() => selectedIds.value.length);
 const selectedSet = computed(() => new Set(selectedIds.value));
-const hasSelection = computed(() => selectedCount.value > 0);
-const selectedInvalidCount = computed(() => {
-  return props.tools.filter((tool) => selectedSet.value.has(tool.id) && !tool.valid).length;
-});
-const canFixSelected = computed(
-  () => selectedCount.value === 1 && selectedInvalidCount.value === 1
-);
 const hasActiveSearch = computed(() => keyword.value.trim().length > 0);
 const invalidTotalCount = computed(() => props.tools.filter((tool) => !tool.valid).length);
 const readyTotalCount = computed(() => props.tools.filter((tool) => tool.valid).length);
@@ -132,10 +124,6 @@ function toggleSelectAllVisible(checked: boolean): void {
   selectedIds.value = Array.from(next);
 }
 
-function clearSelection(): void {
-  selectedIds.value = [];
-}
-
 function openEdit(tool: ToolItem): void {
   editingToolId.value = tool.id;
   editVisible.value = true;
@@ -150,6 +138,13 @@ function openEditSelected(): void {
   if (target) {
     openEdit(target);
   }
+}
+
+function deleteSingleTool(tool: ToolItem): void {
+  if (typeof window !== 'undefined' && !window.confirm(t('tools.confirmDeleteMessage'))) {
+    return;
+  }
+  emit('deleteTools', [tool.id]);
 }
 
 function deleteSelected(): void {
@@ -193,23 +188,11 @@ function deleteSelected(): void {
       @clear-search="keyword = ''"
     />
 
-    <ToolSelectionBar
-      v-if="hasSelection"
-      :selected-count="selectedCount"
-      :can-fix-selected="canFixSelected"
-      :can-edit-selected="selectedCount === 1"
-      :deleting="deleting"
-      @edit-selected="openEditSelected"
-      @fix-selected="openEditSelected"
-      @delete-selected="deleteSelected"
-      @clear-selection="clearSelection"
-    />
-
     <div class="relative min-h-0 flex-1 overflow-auto">
       <TransitionGroup
         name="list"
         tag="div"
-        class="grid grid-cols-1 items-start gap-3 p-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 relative"
+        class="grid grid-cols-1 items-stretch gap-3 p-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 relative"
       >
         <ToolCard
           v-for="tool in visibleTools"
@@ -221,6 +204,7 @@ function deleteSelected(): void {
           @open="emit('openTool', tool)"
           @toggle-select="toggleSelect(tool.id, $event)"
           @edit="openEdit(tool)"
+          @delete="deleteSingleTool(tool)"
           @run="emit('runTool', tool)"
         />
 

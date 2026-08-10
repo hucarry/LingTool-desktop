@@ -88,6 +88,7 @@ export const enUSMessages = {
   'tools.noMatch': 'No matching tools',
   'tools.edit': 'Edit',
   'tools.editSelected': 'Edit Selected',
+  'tools.delete': 'Delete',
   'tools.deleteSelected': 'Delete Selected',
   'tools.selected': 'Selected',
   'tools.selectAll': 'All',
