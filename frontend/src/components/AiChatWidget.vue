@@ -370,12 +370,12 @@ async function handleSendFromInput() {
     <Transition name="fade-scale">
       <div
         v-show="!isOpen"
-        class="fixed bottom-8 right-8 z-90 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-linear-to-tr from-accent to-blue-500 text-white shadow-2xl transition-all duration-300 hover:scale-110 hover:shadow-accent/30 active:scale-95"
+        class="fixed bottom-6 right-6 z-90 flex h-9.5 w-9.5 cursor-pointer items-center justify-center rounded-full bg-linear-to-tr from-accent to-blue-500 text-white shadow-2xl transition-all duration-300 hover:scale-110 hover:shadow-accent/30 active:scale-95"
         @click="toggleOpen"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
-          class="h-7 w-7"
+          class="h-4.5 w-4.5"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"

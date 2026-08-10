@@ -42,76 +42,92 @@ const { t } = useI18n();
           :title="tool.type"
           :aria-label="tool.type"
         >
+          <!-- 1. Python -->
           <svg
             v-if="tool.type === 'python'"
             viewBox="0 0 24 24"
-            class="h-3 w-3"
-            fill="none"
-            stroke="currentColor"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="1.7"
+            class="h-3.5 w-3.5"
             aria-hidden="true"
           >
             <path
-              d="M9 4h3.5A3.5 3.5 0 0 1 16 7.5V10H9a2 2 0 0 0-2 2v1.5A3.5 3.5 0 0 0 10.5 17H14"
+              fill="#3776AB"
+              d="M11.914 1c-5.82 0-5.714 2.52-5.714 5.25v2.73h5.82v.82H3.87S0 9.38 0 15.12c0 5.74 3.38 5.53 3.38 5.53h2.01v-2.66s-.11-3.15 3.38-3.15h5.71s3.26.08 3.26-2.95V6.25S18.12 1 11.91 1zm-3.08 1.71a.97.97 0 1 1 0 1.95.97.97 0 0 1 0-1.95z"
             />
             <path
-              d="M15 20h-3.5A3.5 3.5 0 0 1 8 16.5V14h7a2 2 0 0 0 2-2v-1.5A3.5 3.5 0 0 0 13.5 7H10"
+              fill="#FFD43B"
+              d="M12.09 23c5.82 0 5.71-2.52 5.71-5.25v-2.73h-5.82v-.82h8.15S24 14.62 24 8.88c0-5.74-3.38-5.53-3.38-5.53h-2.01v2.66s.11 3.15-3.38 3.15h-5.71s-3.26-.08-3.26 2.95v5.25S5.88 23 12.09 23zm3.08-1.71a.97.97 0 1 1 0-1.95.97.97 0 0 1 0 1.95z"
             />
-            <circle cx="10" cy="7.5" r=".75" fill="currentColor" stroke="none" />
-            <circle cx="14" cy="16.5" r=".75" fill="currentColor" stroke="none" />
           </svg>
+
+          <!-- 2. Node.js -->
           <svg
             v-else-if="tool.type === 'node'"
             viewBox="0 0 24 24"
-            class="h-3 w-3"
-            fill="none"
-            stroke="currentColor"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="1.7"
+            class="h-3.5 w-3.5"
             aria-hidden="true"
           >
-            <path d="M12 3.5l7 4v9l-7 4-7-4v-9l7-4z" />
-            <path d="M9.5 9.5v5M14.5 9.5v5M9.5 12h5" />
+            <path
+              fill="#5FA04E"
+              d="M12 1.75L2.5 7.23v10.54L12 23.25l9.5-5.48V7.23L12 1.75zm-1.5 13.5l-3.5-2.02v-3.96l3.5 2.02v3.96zm.75-5.19L7.75 8.16l4.25-2.45 4.25 2.45-4.25 2.45zm4.25 5.19l-3.5 2.02v-3.96l3.5-2.02v3.96z"
+            />
           </svg>
+
+          <!-- 3. Command -->
           <svg
             v-else-if="tool.type === 'command'"
             viewBox="0 0 24 24"
-            class="h-3 w-3"
+            class="h-3.5 w-3.5"
             fill="none"
             stroke="currentColor"
             stroke-linecap="round"
             stroke-linejoin="round"
-            stroke-width="1.7"
+            stroke-width="1.8"
             aria-hidden="true"
           >
-            <path d="M6 8l4 4-4 4M13 16h5" />
+            <rect x="2" y="4" width="20" height="16" rx="3" class="fill-slate-700/60 stroke-slate-500" />
+            <path d="M7 9l3 3-3 3" class="stroke-emerald-400" stroke-width="2" />
+            <path d="M13 15h4" class="stroke-slate-300" stroke-width="2" />
           </svg>
+
+          <!-- 4. Executable -->
+          <svg
+            v-else-if="tool.type === 'executable'"
+            viewBox="0 0 24 24"
+            class="h-3.5 w-3.5"
+            fill="none"
+            aria-hidden="true"
+          >
+            <rect x="2" y="3" width="20" height="18" rx="3.5" class="fill-blue-600/90" />
+            <path d="M10 8.5L16 12L10 15.5V8.5Z" fill="#FFFFFF" />
+          </svg>
+
+          <!-- 5. URL -->
           <svg
             v-else-if="tool.type === 'url'"
             viewBox="0 0 24 24"
-            class="h-3 w-3"
+            class="h-3.5 w-3.5 text-sky-400"
             fill="none"
             stroke="currentColor"
             stroke-linecap="round"
             stroke-linejoin="round"
-            stroke-width="1.7"
+            stroke-width="1.8"
             aria-hidden="true"
           >
-            <path d="M10 14a3 3 0 0 0 4.24 0l3.18-3.18a3 3 0 0 0-4.24-4.24L11 8.5" />
-            <path d="M14 10a3 3 0 0 0-4.24 0L6.58 13.18a3 3 0 0 0 4.24 4.24L13 15.5" />
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3.6 9h16.8M3.6 15h16.8" />
+            <path d="M11.5 3a17 17 0 0 0 0 18M12.5 3a17 17 0 0 1 0 18" />
           </svg>
+
+          <!-- Fallback -->
           <svg
             v-else
             viewBox="0 0 24 24"
-            class="h-3 w-3"
+            class="h-3.5 w-3.5 text-muted"
             fill="none"
             stroke="currentColor"
             stroke-linecap="round"
             stroke-linejoin="round"
-            stroke-width="1.7"
+            stroke-width="1.8"
             aria-hidden="true"
           >
             <rect x="4" y="5" width="16" height="14" rx="2" />

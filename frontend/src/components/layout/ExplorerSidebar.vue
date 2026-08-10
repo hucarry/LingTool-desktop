@@ -45,13 +45,13 @@ const emit = defineEmits<{
       :key="item.path"
       type="button"
       :class="[
-        'flex flex-col gap-1 border-l-2 border-transparent px-3 py-2.5 text-left transition-colors hover:bg-hovered',
+        'flex h-[52px] flex-col justify-center gap-0.5 border-l-2 border-transparent px-3 text-left transition-colors hover:bg-hovered',
         activePath === item.path ? 'border-l-accent bg-active' : '',
       ]"
       @click="emit('navigate', item.path)"
     >
-      <span class="text-xs text-foreground">{{ item.title }}</span>
-      <span class="font-mono text-[11px] text-muted">{{ item.path }}</span>
+      <span class="text-xs leading-snug text-foreground">{{ item.title }}</span>
+      <span class="font-mono text-[11px] leading-tight text-muted">{{ item.path }}</span>
     </button>
   </aside>
 </template>

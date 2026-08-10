@@ -269,162 +269,186 @@ function runTool(): void {
 
 <template>
   <teleport to="body">
-    <UiOverlay v-if="visible" align="end" @click.self="closeDrawer">
-      <UiDrawer>
-        <header class="flex items-center justify-between border-b border-border px-4 py-3">
-          <h2 class="text-sm font-semibold text-foreground">{{ t('runner.title') }}</h2>
-          <UiButton variant="ghost" size="sm" @click="closeDrawer">x</UiButton>
-        </header>
+    <Transition name="drawer-fade">
+      <UiOverlay v-if="visible" align="end" @click.self="closeDrawer">
+        <UiDrawer>
+          <header class="flex items-center justify-between border-b border-border px-4 py-3">
+            <h2 class="text-sm font-semibold text-foreground">{{ t('runner.title') }}</h2>
+            <UiButton variant="ghost" size="sm" @click="closeDrawer">x</UiButton>
+          </header>
 
-        <div v-if="tool" class="flex h-full flex-col overflow-auto px-4 py-4">
-          <div
-            class="mb-4 flex gap-3 rounded-panel border border-border bg-soft p-3"
-            :class="tool.valid ? 'bg-success-soft' : 'bg-danger-soft'"
-          >
-            <UiBadge :tone="tool.valid ? 'success' : 'danger'">{{
-              tool.valid ? t('tools.ready') : t('tools.invalidPath')
-            }}</UiBadge>
-            <div class="space-y-1">
-              <strong class="block text-sm text-foreground">{{ runnerSummaryText }}</strong>
-              <span class="text-xs leading-5 text-muted">
-                {{
-                  tool.valid
-                    ? isUrlTool
-                      ? t('runner.openLinkHint')
-                      : t('runner.commandPreviewHint')
-                    : t('runner.runDisabledHint')
-                }}
-              </span>
-            </div>
-          </div>
-
-          <div
-            v-if="!tool.valid"
-            class="mb-4 rounded-field border border-danger/40 bg-danger-soft p-3 text-sm text-danger"
-          >
-            {{ tool.validationMessage || t('runner.invalidConfig') }}
-          </div>
-
-          <div class="overflow-hidden rounded-panel border border-border text-sm">
+          <div v-if="tool" class="flex h-full flex-col overflow-auto px-4 py-4">
             <div
-              v-for="row in infoRows"
-              :key="row[0]"
-              class="grid grid-cols-[130px_minmax(0,1fr)] border-b border-border last:border-b-0"
+              class="mb-4 flex gap-3 rounded-panel border border-border bg-soft p-3"
+              :class="tool.valid ? 'bg-success-soft' : 'bg-danger-soft'"
             >
-              <span class="bg-sidebar px-3 py-2 text-xs font-semibold text-muted">{{
-                row[0]
-              }}</span>
-              <span class="break-all px-3 py-2 text-sm text-foreground">{{ row[1] }}</span>
-            </div>
-          </div>
-
-          <div class="mt-5 space-y-4">
-            <div v-if="isScriptTool" class="space-y-3">
-              <UiField
-                :label="runtimeFieldLabel"
-                :hint="
-                  props.tool?.type === 'python'
-                    ? t('runner.pythonExample')
-                    : t('runner.nodeExample')
-                "
-              >
-                <div class="mb-2 flex flex-wrap items-center gap-2">
-                  <span class="text-xs text-muted">{{ t('runner.runtimeSource') }}</span>
-                  <UiBadge tone="accent">{{ currentRuntimeSource }}</UiBadge>
-                </div>
-                <UiInput
-                  :model-value="runtimeOverride || ''"
-                  readonly
-                  :placeholder="runtimeFallbackText"
-                />
-              </UiField>
-
-              <div class="flex flex-wrap gap-2">
-                <UiButton @click="emit('pickRuntime')">{{ t('python.browse') }}</UiButton>
-                <UiButton @click="emit('update:runtimeOverride', tool.runtimePath || '')">{{
-                  t('runner.useToolDefault')
-                }}</UiButton>
-                <UiButton
-                  :disabled="!canUseAppDefault"
-                  @click="emit('update:runtimeOverride', appDefaultRuntimePath || '')"
-                >
-                  {{ t('runner.useAppDefault') }}
-                </UiButton>
-                <UiButton @click="emit('update:runtimeOverride', '')">
+              <UiBadge :tone="tool.valid ? 'success' : 'danger'">{{
+                tool.valid ? t('tools.ready') : t('tools.invalidPath')
+              }}</UiBadge>
+              <div class="space-y-1">
+                <strong class="block text-sm text-foreground">{{ runnerSummaryText }}</strong>
+                <span class="text-xs leading-5 text-muted">
                   {{
-                    tool.type === 'python' ? t('runner.useSystemPython') : t('runner.useSystemNode')
+                    tool.valid
+                      ? isUrlTool
+                        ? t('runner.openLinkHint')
+                        : t('runner.commandPreviewHint')
+                      : t('runner.runDisabledHint')
                   }}
-                </UiButton>
+                </span>
               </div>
             </div>
 
-            <div v-if="argumentFields.length > 0" class="flex items-center gap-2">
-              <span class="text-xs text-muted">{{
-                t('runner.summaryArgs', {
-                  filled: filledPlaceholderCount,
-                  total: argumentFields.length,
-                })
-              }}</span>
+            <div
+              v-if="!tool.valid"
+              class="mb-4 rounded-field border border-danger/40 bg-danger-soft p-3 text-sm text-danger"
+            >
+              {{ tool.validationMessage || t('runner.invalidConfig') }}
             </div>
 
-            <UiField
-              v-for="field in argumentFields"
-              :key="field.name"
-              :label="field.label || t('runner.argument', { field: field.name })"
-              :hint="field.description"
-            >
-              <UiSelect
-                v-if="field.kind === 'select' || field.kind === 'flag'"
-                v-model="formState[field.name]"
+            <div class="overflow-hidden rounded-panel border border-border text-sm">
+              <div
+                v-for="row in infoRows"
+                :key="row[0]"
+                class="grid grid-cols-[130px_minmax(0,1fr)] border-b border-border last:border-b-0"
               >
-                <option v-for="option in field.options" :key="option.value" :value="option.value">
-                  {{ option.label }}
-                </option>
-              </UiSelect>
-              <UiInput
-                v-else
-                v-model="formState[field.name]"
-                :type="
-                  field.kind === 'number' ? 'number' : field.kind === 'secret' ? 'password' : 'text'
-                "
-                :placeholder="field.placeholder || t('runner.enterArgument', { field: field.name })"
-              />
-            </UiField>
+                <span class="bg-sidebar px-3 py-2 text-xs font-semibold text-muted">{{
+                  row[0]
+                }}</span>
+                <span class="break-all px-3 py-2 text-sm text-foreground">{{ row[1] }}</span>
+              </div>
+            </div>
 
-            <UiField :label="isUrlTool ? t('runner.linkPreview') : t('runner.commandPreview')">
-              <code
-                class="block rounded-field border border-border bg-editor px-3 py-3 font-mono text-xs leading-6 text-foreground"
+            <div class="mt-5 space-y-4">
+              <div v-if="isScriptTool" class="space-y-3">
+                <UiField
+                  :label="runtimeFieldLabel"
+                  :hint="
+                    props.tool?.type === 'python'
+                      ? t('runner.pythonExample')
+                      : t('runner.nodeExample')
+                  "
+                >
+                  <div class="mb-2 flex flex-wrap items-center gap-2">
+                    <span class="text-xs text-muted">{{ t('runner.runtimeSource') }}</span>
+                    <UiBadge tone="accent">{{ currentRuntimeSource }}</UiBadge>
+                  </div>
+                  <UiInput
+                    :model-value="runtimeOverride || ''"
+                    readonly
+                    :placeholder="runtimeFallbackText"
+                  />
+                </UiField>
+
+                <div class="flex flex-wrap gap-2">
+                  <UiButton @click="emit('pickRuntime')">{{ t('python.browse') }}</UiButton>
+                  <UiButton @click="emit('update:runtimeOverride', tool.runtimePath || '')">{{
+                    t('runner.useToolDefault')
+                  }}</UiButton>
+                  <UiButton
+                    :disabled="!canUseAppDefault"
+                    @click="emit('update:runtimeOverride', appDefaultRuntimePath || '')"
+                  >
+                    {{ t('runner.useAppDefault') }}
+                  </UiButton>
+                  <UiButton @click="emit('update:runtimeOverride', '')">
+                    {{
+                      tool.type === 'python' ? t('runner.useSystemPython') : t('runner.useSystemNode')
+                    }}
+                  </UiButton>
+                </div>
+              </div>
+
+              <div v-if="argumentFields.length > 0" class="flex items-center gap-2">
+                <span class="text-xs text-muted">{{
+                  t('runner.summaryArgs', {
+                    filled: filledPlaceholderCount,
+                    total: argumentFields.length,
+                  })
+                }}</span>
+              </div>
+
+              <UiField
+                v-for="field in argumentFields"
+                :key="field.name"
+                :label="field.label || t('runner.argument', { field: field.name })"
+                :hint="field.description"
               >
-                {{ commandPreview }}
-              </code>
-            </UiField>
+                <UiSelect
+                  v-if="field.kind === 'select' || field.kind === 'flag'"
+                  v-model="formState[field.name]"
+                >
+                  <option v-for="option in field.options" :key="option.value" :value="option.value">
+                    {{ option.label }}
+                  </option>
+                </UiSelect>
+                <UiInput
+                  v-else
+                  v-model="formState[field.name]"
+                  :type="
+                    field.kind === 'number' ? 'number' : field.kind === 'secret' ? 'password' : 'text'
+                  "
+                  :placeholder="field.placeholder || t('runner.enterArgument', { field: field.name })"
+                />
+              </UiField>
+
+              <UiField :label="isUrlTool ? t('runner.linkPreview') : t('runner.commandPreview')">
+                <code
+                  class="block rounded-field border border-border bg-editor px-3 py-3 font-mono text-xs leading-6 text-foreground"
+                >
+                  {{ commandPreview }}
+                </code>
+              </UiField>
+
+              <div
+                v-if="argumentFields.length === 0 && !isUrlTool"
+                class="flex flex-col items-center gap-3 py-8 text-muted"
+              >
+                <span
+                  class="flex h-14 w-14 items-center justify-center rounded-full border border-border text-xs font-bold tracking-[0.14em]"
+                >
+                  RUN
+                </span>
+                <p class="text-sm">{{ t('runner.noDynamicArgs') }}</p>
+              </div>
+            </div>
 
             <div
-              v-if="argumentFields.length === 0 && !isUrlTool"
-              class="flex flex-col items-center gap-3 py-8 text-muted"
+              class="mt-6 flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4"
             >
-              <span
-                class="flex h-14 w-14 items-center justify-center rounded-full border border-border text-xs font-bold tracking-[0.14em]"
-              >
-                RUN
-              </span>
-              <p class="text-sm">{{ t('runner.noDynamicArgs') }}</p>
+              <span v-if="!tool.valid" class="mr-auto text-xs text-danger">{{
+                t('runner.runDisabledHint')
+              }}</span>
+              <UiButton @click="closeDrawer">{{ t('runner.cancel') }}</UiButton>
+              <UiButton variant="primary" :disabled="!tool.valid" @click="runTool">
+                {{ isUrlTool ? t('runner.openLink') : t('runner.runInTerminal') }}
+              </UiButton>
             </div>
           </div>
-
-          <div
-            class="mt-6 flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4"
-          >
-            <span v-if="!tool.valid" class="mr-auto text-xs text-danger">{{
-              t('runner.runDisabledHint')
-            }}</span>
-            <UiButton @click="closeDrawer">{{ t('runner.cancel') }}</UiButton>
-            <UiButton variant="primary" :disabled="!tool.valid" @click="runTool">
-              {{ isUrlTool ? t('runner.openLink') : t('runner.runInTerminal') }}
-            </UiButton>
-          </div>
-        </div>
-      </UiDrawer>
-    </UiOverlay>
+        </UiDrawer>
+      </UiOverlay>
+    </Transition>
   </teleport>
 </template>
+
+<style scoped>
+.drawer-fade-enter-active,
+.drawer-fade-leave-active {
+  transition: opacity 0.28s ease;
+}
+
+.drawer-fade-enter-from,
+.drawer-fade-leave-to {
+  opacity: 0;
+}
+
+.drawer-fade-enter-active :deep(.shadow-drawer),
+.drawer-fade-leave-active :deep(.shadow-drawer) {
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.drawer-fade-enter-from :deep(.shadow-drawer),
+.drawer-fade-leave-to :deep(.shadow-drawer) {
+  transform: translateX(100%);
+}
+</style>
