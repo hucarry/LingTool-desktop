@@ -157,4 +157,42 @@ public sealed class ProcessStartInfoFactoryTests
         var exception = Assert.Throws<NotSupportedException>(() => ProcessStartInfoFactory.Build(command));
         Assert.Equal(RuntimeErrorMessages.UnsupportedToolType("url"), exception.Message);
     }
+
+    [Fact]
+    public void Build_ShouldAutoResolveScriptDirectory_WhenCwdIsAbsent()
+    {
+        var explicitRuntime = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            "dotnet",
+            "dotnet.exe"
+        );
+        Assert.True(File.Exists(explicitRuntime));
+
+        var scriptPath = @"D:\tools\file_sorter_gui\main.py";
+        var expectedDir = @"D:\tools\file_sorter_gui";
+
+        var tool = new RunnableTool
+        {
+            Id = "py_sorter",
+            Name = "Python Sorter",
+            Type = "python",
+            Path = scriptPath,
+            Cwd = null,
+            ArgsTemplate = string.Empty
+        };
+
+        var command = RunCommandBuilder.Build(
+            tool,
+            new Dictionary<string, string?>(),
+            explicitRuntime
+        );
+
+        Assert.Equal(expectedDir, command.WorkingDirectory);
+        Assert.Null(command.WorkingDirectoryOverride);
+
+        var startInfo = ProcessStartInfoFactory.Build(command);
+        Assert.Equal(expectedDir, startInfo.WorkingDirectory);
+        Assert.True(startInfo.Environment.ContainsKey("PYTHONPATH"));
+        Assert.Contains(expectedDir, startInfo.Environment["PYTHONPATH"]);
+    }
 }

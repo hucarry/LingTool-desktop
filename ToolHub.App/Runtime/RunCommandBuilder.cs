@@ -13,7 +13,7 @@ public static class RunCommandBuilder
     {
         var resolvedArgs = ArgsSpecCompiler.BuildArguments(tool.ArgsSpec, tool.ArgsTemplate, args);
         var workingDirectoryOverride = string.IsNullOrWhiteSpace(tool.Cwd) ? null : tool.Cwd;
-        var workingDirectory = ResolveWorkingDirectory(workingDirectoryOverride);
+        var workingDirectory = ResolveWorkingDirectory(workingDirectoryOverride, tool.Path);
 
         if (string.Equals(tool.Type, "python", StringComparison.OrdinalIgnoreCase))
         {
@@ -70,11 +70,30 @@ public static class RunCommandBuilder
         throw new NotSupportedException(RuntimeErrorMessages.UnsupportedToolType(tool.Type));
     }
 
-    private static string ResolveWorkingDirectory(string? cwd)
+    private static string ResolveWorkingDirectory(string? cwd, string? toolFilePath = null)
     {
-        return string.IsNullOrWhiteSpace(cwd)
-            ? Directory.GetCurrentDirectory()
-            : cwd;
+        if (!string.IsNullOrWhiteSpace(cwd))
+        {
+            return cwd;
+        }
+
+        if (!string.IsNullOrWhiteSpace(toolFilePath))
+        {
+            try
+            {
+                var directory = Path.GetDirectoryName(toolFilePath);
+                if (!string.IsNullOrWhiteSpace(directory))
+                {
+                    return Path.GetFullPath(directory);
+                }
+            }
+            catch
+            {
+                // Fall back to current working directory if path syntax is invalid
+            }
+        }
+
+        return Directory.GetCurrentDirectory();
     }
 
     private static IReadOnlyList<string> PrependArgument(string first, IReadOnlyList<string> remaining)

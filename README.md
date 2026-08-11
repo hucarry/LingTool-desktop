@@ -2,7 +2,7 @@
 
 本项目是一个面向 Windows 的本地工具管理平台，用于统一管理和运行 Python、Node、命令行、可执行文件与 URL 工具。桌面宿主基于 `Photino.NET`，前端基于 `Vue 3 + Vite + Pinia`，工具注册表持久化到根目录 `tools.db`。
 
-长期维护约束与模块边界见 [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)。
+长期维护约束与模块边界见 [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)，Python 插件开发规范见 [`docs/PYTHON_PLUGIN_BEST_PRACTICES.md`](./docs/PYTHON_PLUGIN_BEST_PRACTICES.md)。
 
 ## 项目定位
 
@@ -26,6 +26,7 @@
 - 支持工具类型：`python`、`node`、`command`、`executable`、`url`
 - 支持 SQLite 工具注册表与运行历史，并自动迁移旧 `tools.json`
 - 支持 `argsTemplate` 动态参数模板
+- 支持未设置 `cwd` 时自动解算工具脚本所在目录为默认工作目录，并自动配置 Python `PYTHONPATH`
 - 支持直接运行工具并查看输出日志
 - 支持在内置终端中运行工具并保留交互
 - 支持多终端、分屏终端与终端状态管理

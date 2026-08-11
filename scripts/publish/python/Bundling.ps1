@@ -26,8 +26,14 @@ function Copy-PortablePythonRuntime(
         Set-Content -LiteralPath $pthFile.FullName -Value $updated -Encoding ASCII
     }
 
-    New-Item -ItemType Directory -Path (Join-Path $pythonDir "Lib\site-packages") -Force | Out-Null
+    $sitePackagesDir = Join-Path $pythonDir "Lib\site-packages"
+    New-Item -ItemType Directory -Path $sitePackagesDir -Force | Out-Null
     New-Item -ItemType Directory -Path (Join-Path $pythonDir "Scripts") -Force | Out-Null
+
+    # Add toolhub.pth so embeddable Python automatically injects script directory, cwd, and PYTHONPATH into sys.path
+    $toolhubPthPath = Join-Path $sitePackagesDir "toolhub.pth"
+    $toolhubPthContent = 'import os, sys; p = os.environ.get("PYTHONPATH"); [sys.path.insert(0, x) for x in reversed(p.split(os.pathsep)) if x and x not in sys.path] if p else None; cwd = os.getcwd(); sys.path.insert(0, cwd) if cwd and cwd not in sys.path else None; s = sys.argv[0] if len(sys.argv) > 0 and sys.argv[0] else None; sdir = os.path.dirname(os.path.abspath(s)) if s and not s.startswith("-") and os.path.exists(s) else None; sys.path.insert(0, sdir) if sdir and sdir not in sys.path else None'
+    Set-Content -LiteralPath $toolhubPthPath -Value $toolhubPthContent -Encoding ASCII
 
     # Enrich bundled embeddable Python with Tkinter support
     Ensure-PortablePythonTkinter -pythonDir $pythonDir -version $version -runtime $runtime

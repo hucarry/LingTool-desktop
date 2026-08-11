@@ -23,6 +23,13 @@ internal static class ProcessStartInfoFactory
         {
             startInfo.FileName = command.CommandPath;
             ApplyBundledPythonEnvironment(startInfo);
+            if (!string.IsNullOrWhiteSpace(startInfo.WorkingDirectory))
+            {
+                var existingPythonPath = startInfo.Environment.TryGetValue("PYTHONPATH", out var existing) ? existing : null;
+                startInfo.Environment["PYTHONPATH"] = string.IsNullOrWhiteSpace(existingPythonPath)
+                    ? startInfo.WorkingDirectory
+                    : $"{startInfo.WorkingDirectory}{Path.PathSeparator}{existingPythonPath}";
+            }
         }
         else if (string.Equals(command.ToolType, "node", StringComparison.OrdinalIgnoreCase)
             || string.Equals(command.ToolType, "command", StringComparison.OrdinalIgnoreCase)
