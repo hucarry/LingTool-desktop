@@ -14,6 +14,8 @@ export interface ArgFieldSpec {
   label?: string;
   description?: string;
   kind: ArgFieldKind;
+  group?: string;
+  visibleWhen?: { field: string; value: string };
   required?: boolean;
   defaultValue?: string;
   placeholder?: string;

@@ -1,4 +1,7 @@
 export const zhCNMessages = {
+  'app.menu.plugins': '插件管理',
+  'app.menu.runtimes': '插件环境',
+  'app.menu.workflows': '工作流',
   'app.brand': 'ToolHub',
   'app.workspace': 'ToolHub 工作区',
   'app.layout': 'VS Code 风格布局',

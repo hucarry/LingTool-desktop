@@ -5,6 +5,7 @@ import { storeToRefs } from 'pinia';
 import ErrorBoundary from './components/ErrorBoundary.vue';
 import NotificationViewport from './components/NotificationViewport.vue';
 import AiChatWidget from './components/AiChatWidget.vue';
+import ToolSearch from './components/ToolSearch.vue';
 import WorkbenchLayout from './components/layout/WorkbenchLayout.vue';
 import { defineAsyncComponent } from 'vue';
 
@@ -34,6 +35,7 @@ onBeforeUnmount(() => {
 <template>
   <ErrorBoundary>
     <WorkbenchLayout />
+    <ToolSearch />
 
     <ToolRunner
       v-model:visible="runnerVisible"

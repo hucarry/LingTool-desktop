@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, reactive, watch } from 'vue';
 
+import ToolAssistant from './ai/ToolAssistant.vue';
+import { useTerminalsStore } from '../stores/terminals';
+import ArgumentPresets from './plugins/ArgumentPresets.vue';
 import UiBadge from './ui/UiBadge.vue';
 import UiButton from './ui/UiButton.vue';
 import UiDrawer from './ui/UiDrawer.vue';
@@ -20,6 +23,7 @@ import {
   buildArgumentTokens,
   buildLegacyArgsTemplate,
   extractArgumentFields,
+  hiddenArgumentNames,
 } from '../utils/argsSpec';
 
 const props = defineProps<{
@@ -39,6 +43,10 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const terminals = useTerminalsStore();
+const assistantLogs = computed(() =>
+  terminals.activeTerminalOutputs.slice(-100).join('').slice(-6000)
+);
 const formState = reactive<Record<string, string>>({});
 
 const isScriptTool = computed(() => (props.tool ? isScriptToolType(props.tool.type) : false));
@@ -84,7 +92,7 @@ const runtimeFieldLabel = computed(() => {
   return props.tool.type === 'python' ? t('runner.pythonInterpreter') : t('runner.nodeRuntime');
 });
 
-const argumentFields = computed(() => {
+const allFields = computed(() => {
   if (!props.tool) {
     return [];
   }
@@ -92,6 +100,25 @@ const argumentFields = computed(() => {
   return extractArgumentFields(props.tool);
 });
 
+const argumentFields = computed(() => {
+  const hidden = hiddenArgumentNames(allFields.value, formState);
+  return allFields.value.filter((f) => !hidden.has(f.name.toLowerCase()));
+});
+const visibleArgs = computed(() =>
+  Object.fromEntries(argumentFields.value.map((f) => [f.name, formState[f.name] ?? f.defaultValue]))
+);
+const groups = computed(() => {
+  const result = new Map<string, typeof argumentFields.value>();
+  for (const field of argumentFields.value) {
+    const group = field.group ?? '';
+    if (!result.has(group)) result.set(group, []);
+    result.get(group)!.push(field);
+  }
+  return [...result];
+});
+const missing = computed(() =>
+  argumentFields.value.some((f) => f.required && !formState[f.name]?.trim())
+);
 const filledPlaceholderCount = computed(() => {
   return argumentFields.value.filter((field) => {
     const value = formState[field.name]?.trim() ?? '';
@@ -156,8 +183,15 @@ const commandPreview = computed(() => {
     return '';
   }
 
-  const renderedTokens = buildArgumentTokens(props.tool, { ...formState });
-  const renderedArgs = renderedTokens.join(' ');
+  const renderedTokens = buildArgumentTokens(props.tool, visibleArgs.value);
+  const secrets = argumentFields.value
+    .filter((f) => f.kind === 'secret')
+    .map((f) => visibleArgs.value[f.name])
+    .filter((value): value is string => Boolean(value));
+  const renderedArgs = secrets.reduce(
+    (preview, secret) => preview.replaceAll(secret, '••••'),
+    renderedTokens.join(' ')
+  );
 
   if (isUrlTool.value) {
     return props.tool.path;
@@ -175,7 +209,7 @@ const commandPreview = computed(() => {
     return `${runtime} ${props.tool.path} ${renderedArgs}`.trim();
   }
 
-  if (!props.tool.argsTemplate.trim()) {
+  if (!renderedArgs) {
     return props.tool.path;
   }
 
@@ -220,10 +254,10 @@ const infoRows = computed(() => {
 });
 
 watch(
-  () => [props.tool?.id, props.visible, argumentFields.value.map((field) => field.name).join('|')],
+  () => [props.tool?.id, props.visible, allFields.value.map((field) => field.name).join('|')],
   () => {
     Object.keys(formState).forEach((key) => delete formState[key]);
-    argumentFields.value.forEach((field) => {
+    allFields.value.forEach((field) => {
       formState[field.name] = field.defaultValue;
     });
 
@@ -259,7 +293,7 @@ function runTool(): void {
 
   emit('run', {
     toolId: props.tool.id,
-    args: { ...formState },
+    args: visibleArgs.value,
     runtimePath: isScriptTool.value ? props.runtimeOverride?.trim() || undefined : undefined,
   });
 
@@ -353,7 +387,9 @@ function runTool(): void {
                   </UiButton>
                   <UiButton @click="emit('update:runtimeOverride', '')">
                     {{
-                      tool.type === 'python' ? t('runner.useSystemPython') : t('runner.useSystemNode')
+                      tool.type === 'python'
+                        ? t('runner.useSystemPython')
+                        : t('runner.useSystemNode')
                     }}
                   </UiButton>
                 </div>
@@ -368,30 +404,55 @@ function runTool(): void {
                 }}</span>
               </div>
 
-              <UiField
-                v-for="field in argumentFields"
-                :key="field.name"
-                :label="field.label || t('runner.argument', { field: field.name })"
-                :hint="field.description"
-              >
-                <UiSelect
-                  v-if="field.kind === 'select' || field.kind === 'flag'"
-                  v-model="formState[field.name]"
+              <ToolAssistant
+                :key="tool.id"
+                :tool="tool"
+                :logs="assistantLogs"
+                @apply="Object.assign(formState, $event)"
+              />
+              <ArgumentPresets
+                v-if="allFields.length && !isUrlTool"
+                :tool-id="tool.id"
+                :fields="allFields"
+                :values="visibleArgs"
+                @apply="Object.assign(formState, $event)"
+              />
+              <fieldset v-for="[group, fields] in groups" :key="group" class="min-w-0 space-y-3">
+                <legend v-if="group" class="text-sm font-semibold text-accent">{{ group }}</legend>
+                <UiField
+                  v-for="field in fields"
+                  :key="field.name"
+                  :label="field.label + (field.required ? ' *' : '')"
+                  :hint="field.description"
                 >
-                  <option v-for="option in field.options" :key="option.value" :value="option.value">
-                    {{ option.label }}
-                  </option>
-                </UiSelect>
-                <UiInput
-                  v-else
-                  v-model="formState[field.name]"
-                  :type="
-                    field.kind === 'number' ? 'number' : field.kind === 'secret' ? 'password' : 'text'
-                  "
-                  :placeholder="field.placeholder || t('runner.enterArgument', { field: field.name })"
-                />
-              </UiField>
-
+                  <UiSelect
+                    v-if="field.kind === 'select' || field.kind === 'flag'"
+                    v-model="formState[field.name]"
+                  >
+                    <option
+                      v-for="option in field.options"
+                      :key="option.value"
+                      :value="option.value"
+                    >
+                      {{ option.label }}
+                    </option>
+                  </UiSelect>
+                  <UiInput
+                    v-else
+                    v-model="formState[field.name]"
+                    :type="
+                      field.kind === 'number'
+                        ? 'number'
+                        : field.kind === 'secret'
+                          ? 'password'
+                          : 'text'
+                    "
+                    :placeholder="
+                      field.placeholder || t('runner.enterArgument', { field: field.name })
+                    "
+                  />
+                </UiField>
+              </fieldset>
               <UiField :label="isUrlTool ? t('runner.linkPreview') : t('runner.commandPreview')">
                 <code
                   class="block rounded-field border border-border bg-editor px-3 py-3 font-mono text-xs leading-6 text-foreground"
@@ -420,7 +481,11 @@ function runTool(): void {
                 t('runner.runDisabledHint')
               }}</span>
               <UiButton @click="closeDrawer">{{ t('runner.cancel') }}</UiButton>
-              <UiButton variant="primary" :disabled="!tool.valid" @click="runTool">
+              <UiButton
+                variant="primary"
+                :disabled="!tool.valid || (!isUrlTool && missing)"
+                @click="runTool"
+              >
                 {{ isUrlTool ? t('runner.openLink') : t('runner.runInTerminal') }}
               </UiButton>
             </div>

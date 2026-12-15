@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from 'vue';
 
+import { useToolsStore } from '../stores/tools';
+import { searchTools, useCatalogText } from './tools/toolCatalog';
 import ToolCard from './tools/ToolCard.vue';
 import ToolListToolbar from './tools/ToolListToolbar.vue';
 import UiButton from './ui/UiButton.vue';
@@ -33,26 +35,26 @@ const keyword = ref('');
 const selectedIds = ref<string[]>([]);
 const editVisible = ref(false);
 const editingToolId = ref('');
-const filterMode = ref<'all' | 'ready' | 'invalid'>('all');
+const filterMode = ref<'all' | 'ready' | 'invalid' | 'favorites' | 'recent' | 'popular'>('all');
 const pendingSelectionFallbackId = ref('');
 
 const { t } = useI18n();
 
-const searchedTools = computed(() => {
-  const text = keyword.value.trim().toLowerCase();
-  if (!text) {
-    return props.tools;
-  }
-
-  return props.tools.filter((tool) => {
-    return (
-      tool.name.toLowerCase().includes(text) ||
-      tool.tags.some((tag) => tag.toLowerCase().includes(text))
-    );
-  });
-});
-
+const store = useToolsStore();
+const text = useCatalogText();
+const searchedTools = computed(() => searchTools(props.tools, keyword.value));
+const favorites = computed(() => props.tools.filter((tool) => store.favoriteIds.has(tool.id)));
+const recent = computed(() => store.recentTools(props.tools));
+const launches = computed(() =>
+  props.tools.reduce((sum, tool) => sum + (store.usageById.get(tool.id)?.count ?? 0), 0)
+);
 const visibleTools = computed(() => {
+  if (filterMode.value === 'favorites') return searchTools(favorites.value, keyword.value);
+  if (filterMode.value === 'recent') return searchTools(recent.value, keyword.value);
+  if (filterMode.value === 'popular')
+    return [...searchTools(recent.value, keyword.value)].sort(
+      (a, b) => (store.usageById.get(b.id)?.count ?? 0) - (store.usageById.get(a.id)?.count ?? 0)
+    );
   if (filterMode.value === 'invalid') {
     return searchedTools.value.filter((tool) => !tool.valid);
   }
@@ -62,6 +64,18 @@ const visibleTools = computed(() => {
   }
 
   return searchedTools.value;
+});
+
+const emptyState = computed(() => {
+  if (!props.tools.length) return [t('tools.emptyTitle'), text.value.empty];
+  if (hasActiveSearch.value) return [t('tools.noMatch'), text.value.clear];
+  if (filterMode.value === 'favorites') return [text.value.emptyFavorites, text.value.starHint];
+  if (filterMode.value === 'recent' || filterMode.value === 'popular')
+    return [text.value.emptyRecent, text.value.recentHint];
+  return [
+    t('tools.noMatch'),
+    t(filterMode.value === 'ready' ? 'tools.emptyReadyHint' : 'tools.emptyInvalidHint'),
+  ];
 });
 
 const selectedCount = computed(() => selectedIds.value.length);
@@ -168,6 +182,10 @@ function deleteSelected(): void {
   <section class="ui-panel flex h-full min-h-0 flex-col gap-2 overflow-hidden bg-editor p-3">
     <ToolListToolbar
       :keyword="keyword"
+      :favorites="favorites.length"
+      :recent="recent.length"
+      :launches="launches"
+      :layout="store.layout"
       :selected-count="selectedCount"
       :all-visible-selected="allVisibleSelected"
       :visible-count="visibleTools.length"
@@ -178,6 +196,7 @@ function deleteSelected(): void {
       :has-active-search="hasActiveSearch"
       :can-edit-selection="selectedCount === 1"
       :deleting="deleting"
+      @layout="store.setLayout"
       @update:keyword="keyword = $event"
       @toggle-select-all="toggleSelectAllVisible"
       @set-filter-mode="filterMode = $event"
@@ -188,19 +207,23 @@ function deleteSelected(): void {
       @clear-search="keyword = ''"
     />
 
-    <div class="relative min-h-0 flex-1 overflow-auto">
+    <div class="relative min-h-0 flex-1 overflow-auto" :aria-busy="loading">
       <TransitionGroup
         name="list"
         tag="div"
-        class="grid grid-cols-1 items-stretch gap-3 p-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 relative"
+        class="relative grid items-stretch p-1"
+        :class="store.layout === 'cards' ? 'catalog-grid gap-3' : 'grid-cols-1 gap-1.5'"
       >
         <ToolCard
           v-for="tool in visibleTools"
           :key="tool.id"
-          v-memo="[tool, selectedSet.has(tool.id), updating && editingToolId === tool.id]"
+          :compact="store.layout === 'list'"
+          :favorite="store.favoriteIds.has(tool.id)"
+          :usage="store.usageById.get(tool.id)"
           :tool="tool"
           :selected="selectedSet.has(tool.id)"
           :busy="updating && editingToolId === tool.id"
+          @favorite="store.toggleFavorite(tool.id)"
           @open="emit('openTool', tool)"
           @toggle-select="toggleSelect(tool.id, $event)"
           @edit="openEdit(tool)"
@@ -210,23 +233,15 @@ function deleteSelected(): void {
 
         <div
           v-if="visibleTools.length === 0 && !loading"
+          key="__empty__"
+          role="status"
           class="col-span-full flex min-h-56 items-center justify-center rounded-panel border border-dashed border-border bg-empty p-6"
         >
           <div class="flex max-w-md flex-col items-center gap-3 text-center">
             <p class="text-sm font-semibold text-foreground">
-              {{ hasActiveSearch ? t('tools.noMatch') : t('tools.emptyTitle') }}
+              {{ emptyState[0] }}
             </p>
-            <p class="text-sm leading-6 text-muted">
-              {{
-                hasActiveSearch
-                  ? t('tools.emptySearchHint')
-                  : filterMode === 'invalid'
-                    ? t('tools.emptyInvalidHint')
-                    : filterMode === 'ready'
-                      ? t('tools.emptyReadyHint')
-                      : t('tools.emptyHint')
-              }}
-            </p>
+            <p class="text-sm leading-6 text-muted">{{ emptyState[1] }}</p>
             <div class="flex flex-wrap justify-center gap-2">
               <UiButton v-if="hasActiveSearch" @click="keyword = ''">{{
                 t('tools.clearSearch')
@@ -245,11 +260,29 @@ function deleteSelected(): void {
 
       <div
         v-if="loading"
-        class="absolute inset-0 flex items-center justify-center rounded-panel bg-overlay backdrop-blur-sm"
+        role="status"
+        class="sticky bottom-0 flex items-center justify-center gap-2 rounded-panel bg-editor p-3 text-sm text-muted"
       >
         <span
-          class="h-7 w-7 animate-spin rounded-full border-2 border-border-soft border-t-accent"
+          class="h-4 w-4 motion-safe:animate-spin rounded-full border-2 border-border-soft border-t-accent"
         />
+        {{ tools.length ? text.refresh : text.loading }}
+      </div>
+      <div
+        v-if="loading && !tools.length"
+        aria-hidden="true"
+        class="grid gap-3 p-1 motion-safe:animate-pulse"
+        :class="store.layout === 'cards' ? 'catalog-grid' : 'grid-cols-1'"
+      >
+        <div
+          v-for="i in 6"
+          :key="i"
+          class="rounded-panel border border-border bg-sidebar p-3"
+          :class="store.layout === 'cards' ? 'h-28' : 'h-14'"
+        >
+          <div class="mb-2 h-3 w-1/3 rounded bg-border" />
+          <div class="h-2 w-2/3 rounded bg-border" />
+        </div>
       </div>
     </div>
 
@@ -268,6 +301,9 @@ function deleteSelected(): void {
 </template>
 
 <style scoped>
+.catalog-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 245px), 1fr));
+}
 .list-move,
 .list-enter-active,
 .list-leave-active {

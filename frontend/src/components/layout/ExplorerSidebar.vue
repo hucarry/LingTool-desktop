@@ -1,6 +1,14 @@
 <script setup lang="ts">
 interface MenuItem {
-  path: '/python' | '/tools' | '/tools/new' | '/settings' | '/ai-settings';
+  path:
+    | '/python'
+    | '/tools'
+    | '/tools/new'
+    | '/settings'
+    | '/ai-settings'
+    | '/plugins'
+    | '/runtimes'
+    | '/workflows';
   title: string;
 }
 

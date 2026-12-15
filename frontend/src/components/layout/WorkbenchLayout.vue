@@ -26,7 +26,15 @@ import { useTerminalsStore } from '../../stores/terminals';
 import { useToolsStore } from '../../stores/tools';
 
 type DragKind = 'none' | 'terminal' | 'sidebar';
-type MenuPath = '/python' | '/tools' | '/tools/new' | '/settings' | '/ai-settings';
+type MenuPath =
+  | '/python'
+  | '/tools'
+  | '/tools/new'
+  | '/settings'
+  | '/ai-settings'
+  | '/plugins'
+  | '/runtimes'
+  | '/workflows';
 
 const route = useRoute();
 const router = useRouter();
@@ -57,6 +65,9 @@ const menuItems = computed(() => [
   { path: '/python' as const, glyph: 'PY', title: t('app.menu.python') },
   { path: '/tools' as const, glyph: 'TL', title: t('app.menu.tools') },
   { path: '/tools/new' as const, glyph: '+', title: t('app.menu.addTool') },
+  { path: '/plugins' as const, glyph: 'PL', title: t('app.menu.plugins') },
+  { path: '/runtimes' as const, glyph: 'VE', title: t('app.menu.runtimes') },
+  { path: '/workflows' as const, glyph: 'WF', title: t('app.menu.workflows') },
   { path: '/settings' as const, glyph: 'ST', title: t('app.settings') },
   { path: '/ai-settings' as const, glyph: 'AI', title: t('app.menu.aiSettings') },
 ]);
@@ -75,6 +86,8 @@ function formatRuntimePathLabel(raw: string): string {
 }
 
 const activeMenu = computed<MenuPath>(() => {
+  const match = menuItems.value.find((item) => item.path === route.path);
+  if (match) return match.path;
   if (route.path.startsWith('/settings')) {
     return '/settings';
   }
@@ -131,6 +144,12 @@ const currentViewSummary = computed(() => {
     return t('app.status.aiSettings');
   }
 
+  if (
+    activeMenu.value === '/workflows' ||
+    activeMenu.value === '/runtimes' ||
+    activeMenu.value === '/plugins'
+  )
+    return t('app.menu.' + activeMenu.value.slice(1));
   return t('app.status.tools', {
     total: tools.value.length,
     invalid: tools.value.filter((tool) => !tool.valid).length,

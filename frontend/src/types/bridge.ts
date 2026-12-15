@@ -191,6 +191,7 @@ export interface StopTerminalRequest {
 }
 
 type FrontMessagePayload =
+  | { type: 'platformRequest'; domain: string; action: string; input: object }
   | GetAppDefaultsRequest
   | SetWindowThemeRequest
   | ExportDiagnosticBundleRequest
@@ -372,6 +373,7 @@ export interface AiChatCompletedMessage {
 }
 
 type BackMessagePayload =
+  | { type: 'platformResult'; result?: unknown; error?: string }
   | AppDefaultsMessage
   | DiagnosticBundleExportedMessage
   | AiSettingsMessage

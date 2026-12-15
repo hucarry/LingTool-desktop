@@ -2,6 +2,7 @@
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';
 
+import CatalogBackups from '../components/CatalogBackups.vue';
 import UiButton from '../components/ui/UiButton.vue';
 import UiInput from '../components/ui/UiInput.vue';
 import UiPanel from '../components/ui/UiPanel.vue';
@@ -110,6 +111,7 @@ const diagnosticsButtonLabel = computed(() =>
           </UiButton>
         </div>
       </UiPanel>
+      <CatalogBackups />
     </div>
   </section>
 </template>

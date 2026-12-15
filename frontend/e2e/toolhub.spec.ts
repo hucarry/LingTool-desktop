@@ -81,13 +81,14 @@ test.describe('ToolHub workbench', () => {
     await page.reload();
     await expect(page.getByText('Mock AI', { exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: '新增供应商', exact: true }).click();
+    await page.getByRole('button', { name: /添加供应商/ }).click();
     await page.getByTestId('provider-name').fill('Team Gateway');
     await page.getByTestId('provider-api-base').fill('https://gateway.example.com/v1');
-    await page.getByRole('button', { name: '新增 Key', exact: true }).click();
-    await page.getByLabel('Key 名称').fill('Production');
+    await page.getByRole('button', { name: /添加 Key/ }).click();
+    await page.getByPlaceholder(/Key 名称/).fill('Production');
     await page.getByLabel('API Key', { exact: true }).fill('sk-browser-draft');
-    await page.getByLabel('模型名称').fill('team-model');
+    await page.getByRole('button', { name: /添加模型/ }).click();
+    await page.getByPlaceholder(/输入模型名称/).fill('team-model');
     await page.getByRole('button', { name: '添加', exact: true }).click();
 
     await expect

@@ -4,6 +4,8 @@
 type ValueOf<T> = T[keyof T]
 
 export const BRIDGE_MESSAGE_TYPES = {
+  PLATFORM_REQUEST: 'platformRequest',
+  PLATFORM_RESULT: 'platformResult',
   GET_TOOLS: 'getTools',
   ADD_TOOL: 'addTool',
   UPDATE_TOOL: 'updateTool',

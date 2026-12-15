@@ -1,4 +1,7 @@
 export const enUSMessages = {
+  'app.menu.plugins': 'Plugins',
+  'app.menu.runtimes': 'Plugin environments',
+  'app.menu.workflows': 'Workflows',
   'app.brand': 'ToolHub',
   'app.workspace': 'ToolHub Workspace',
   'app.layout': 'VS Code Style Layout',

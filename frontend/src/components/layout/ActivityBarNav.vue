@@ -1,6 +1,14 @@
 <script setup lang="ts">
 interface MenuItem {
-  path: '/python' | '/tools' | '/tools/new' | '/settings' | '/ai-settings';
+  path:
+    | '/python'
+    | '/tools'
+    | '/tools/new'
+    | '/settings'
+    | '/ai-settings'
+    | '/plugins'
+    | '/runtimes'
+    | '/workflows';
   glyph: string;
   title: string;
 }
@@ -38,10 +46,7 @@ const emit = defineEmits<{
       ]"
       @click="emit('navigate', item.path)"
     >
-      <span
-        v-if="activePath === item.path"
-        class="absolute inset-y-[8px] left-0 w-0.5 bg-accent"
-      />
+      <span v-if="activePath === item.path" class="absolute inset-y-[8px] left-0 w-0.5 bg-accent" />
       <span
         :class="[
           'inline-flex items-center justify-center font-bold tracking-[0.08em]',

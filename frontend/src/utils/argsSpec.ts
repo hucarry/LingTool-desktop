@@ -9,7 +9,17 @@ import type {
 
 const PLACEHOLDER_REGEX = /\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g;
 
-export interface RunnerArgField {
+type FieldPresentation = Pick<ArgFieldSpec, 'group' | 'visibleWhen'>;
+
+function presentation(field: FieldPresentation) {
+  const rule = field.visibleWhen;
+  return {
+    group: normalizeOptional(field.group),
+    visibleWhen: rule ? { field: rule.field?.trim() ?? '', value: rule.value ?? '' } : undefined,
+  };
+}
+
+export interface RunnerArgField extends FieldPresentation {
   name: string;
   label: string;
   description?: string;
@@ -20,7 +30,7 @@ export interface RunnerArgField {
   options: Array<{ label: string; value: string }>;
 }
 
-export interface StructuredArgFieldDraft {
+export interface StructuredArgFieldDraft extends FieldPresentation {
   name: string;
   label: string;
   description: string;
@@ -159,6 +169,7 @@ function createStructuredDraft(field?: Partial<StructuredArgFieldDraft>): Struct
   const kind = normalizeFieldKind(field?.kind);
   return {
     name,
+    ...presentation(field ?? {}),
     label: normalizeOptional(field?.label) ?? '',
     description: normalizeOptional(field?.description) ?? '',
     kind,
@@ -185,6 +196,7 @@ function isTruthy(value?: string): boolean {
 function createDraftFromField(field: ArgFieldSpec): StructuredArgFieldDraft {
   return createStructuredDraft({
     name: field.name,
+    ...presentation(field),
     label: field.label,
     description: field.description,
     kind: field.kind,
@@ -243,21 +255,77 @@ function convertLegacyTokenToSpec(token: string): ArgTokenSpec | null {
   return null;
 }
 
-function buildArgumentsFromTemplate(template: string, values: Record<string, string>): string[] {
+function buildArgumentsFromTemplate(
+  template: string,
+  values: Record<string, string>,
+  hidden: Set<string>
+): string[] {
   if (!template.trim()) {
     return [];
   }
 
-  return splitCommandLine(template).map((token) =>
-    token.replace(PLACEHOLDER_REGEX, (_, key: string) => values[key] ?? '')
-  );
+  const referencesHidden = (token: string) =>
+    [...token.matchAll(PLACEHOLDER_REGEX)].some((match) => hidden.has(match[1]!.toLowerCase()));
+  return splitCommandLine(template)
+    .filter(
+      (token, i, tokens) =>
+        !referencesHidden(token) &&
+        !(
+          token.startsWith('-') &&
+          tokens[i + 1]?.startsWith('{') &&
+          referencesHidden(tokens[i + 1]!)
+        )
+    )
+    .map((token) => token.replace(PLACEHOLDER_REGEX, (_, key: string) => values[key] ?? ''));
 }
 
-function buildArgumentsFromSpec(spec: ArgsSpecV1, values: Record<string, string>): string[] {
+export function hiddenArgumentNames(fields: ArgFieldSpec[], values: Record<string, string>) {
+  const byName = new Map(fields.map((f) => [f.name.toLowerCase(), f]));
+  const hidden = new Set<string>();
+  const visible = new Set<string>();
+  for (const field of fields) {
+    let current = field;
+    const chain = new Set<string>();
+    while (current.visibleWhen && !visible.has(current.name)) {
+      const rule = current.visibleWhen;
+      const parent = byName.get(rule.field.toLowerCase());
+      const repeated = chain.has(current.name);
+      chain.add(current.name);
+      if (
+        repeated ||
+        hidden.has(current.name.toLowerCase()) ||
+        !parent ||
+        (values[parent.name] ?? parent.defaultValue ?? (parent.kind === 'flag' ? 'false' : '')) !==
+          rule.value
+      ) {
+        chain.forEach((name) => hidden.add(name.toLowerCase()));
+        break;
+      }
+      current = parent;
+    }
+    if (!hidden.has(field.name.toLowerCase())) chain.forEach((name) => visible.add(name));
+  }
+  return hidden;
+}
+
+function buildArgumentsFromSpec(
+  spec: ArgsSpecV1,
+  values: Record<string, string>,
+  hidden: Set<string>
+): string[] {
   const fieldMap = new Map(spec.fields.map((field) => [field.name, field]));
   const resolved: string[] = [];
 
-  for (const token of spec.argv) {
+  for (const [i, token] of spec.argv.entries()) {
+    const next = spec.argv[i + 1];
+    if (token.kind !== 'literal' && hidden.has(token.field.toLowerCase())) continue;
+    if (
+      token.kind === 'literal' &&
+      token.value.startsWith('-') &&
+      next?.kind === 'field' &&
+      hidden.has(next.field.toLowerCase())
+    )
+      continue;
     if (token.kind === 'literal') {
       if (token.value.trim()) {
         resolved.push(token.value);
@@ -266,9 +334,7 @@ function buildArgumentsFromSpec(spec: ArgsSpecV1, values: Record<string, string>
     }
 
     if (token.kind === 'field') {
-      const explicit = values[token.field] ?? '';
-      const fallback = fieldMap.get(token.field)?.defaultValue ?? '';
-      const fieldValue = explicit || fallback;
+      const fieldValue = values[token.field] ?? fieldMap.get(token.field)?.defaultValue ?? '';
       const rendered = `${token.prefix ?? ''}${fieldValue}${token.suffix ?? ''}`;
 
       if (!fieldValue && token.omitWhenEmpty !== false) {
@@ -304,6 +370,7 @@ export function normalizeArgsSpec(spec?: ArgsSpecV1 | null): ArgsSpecV1 | undefi
 
       list.push({
         name: normalizedName,
+        ...presentation(field),
         label: normalizeOptional(field.label),
         description: normalizeOptional(field.description),
         kind: normalizeFieldKind(field.kind),
@@ -527,6 +594,7 @@ export function buildArgsSpecFromStructuredFields(
       const kind = normalizeFieldKind(field.kind);
       return {
         name,
+        ...presentation(field),
         label: normalizeOptional(field.label),
         description: normalizeOptional(field.description),
         kind,
@@ -546,6 +614,7 @@ export function buildArgsSpecFromStructuredFields(
 
   const fieldsSpec: ArgFieldSpec[] = normalizedFields.map((field) => ({
     name: field.name,
+    ...presentation(field),
     label: field.label,
     description: field.description,
     kind: field.kind,
@@ -615,6 +684,7 @@ export function extractArgumentFields(
 
   return fields.map((field) => ({
     name: field.name,
+    ...presentation(field),
     label: field.label || field.name,
     description: field.description,
     kind: field.kind,
@@ -638,11 +708,12 @@ export function buildArgumentTokens(
   values: Record<string, string>
 ): string[] {
   const normalizedSpec = normalizeArgsSpec(source.argsSpec);
+  const hidden = hiddenArgumentNames(normalizedSpec?.fields ?? [], values);
   if (normalizedSpec?.argv.length) {
-    return buildArgumentsFromSpec(normalizedSpec, values);
+    return buildArgumentsFromSpec(normalizedSpec, values, hidden);
   }
 
-  return buildArgumentsFromTemplate(source.argsTemplate?.trim() ?? '', values);
+  return buildArgumentsFromTemplate(source.argsTemplate?.trim() ?? '', values, hidden);
 }
 
 export function getCompatibleArgsSpec(

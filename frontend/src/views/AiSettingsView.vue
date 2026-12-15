@@ -45,9 +45,7 @@ function getActivatedKeyIds(providerId: string): string[] {
   if (!activatedKeysMap.value[providerId]) {
     const provider = providers.value.find((p) => p.id === providerId);
     if (provider) {
-      const activeIds = provider.apiKeys
-        .filter((k) => k.isEnabled !== false)
-        .map((k) => k.id);
+      const activeIds = provider.apiKeys.filter((k) => k.isEnabled !== false).map((k) => k.id);
       activatedKeysMap.value[providerId] = activeIds;
     } else {
       activatedKeysMap.value[providerId] = [];
@@ -298,7 +296,9 @@ function removeKey(keyId: string): void {
         <div class="min-w-0">
           <h2 class="text-base font-semibold text-foreground">{{ t('aiSettings.title') }}</h2>
           <p class="text-xs text-muted">
-            {{ saving ? '正在保存...' : '配置您用于驱动右下角悬浮 AI 助手的全局 API 密钥与模型参数' }}
+            {{
+              saving ? '正在保存...' : '配置您用于驱动右下角悬浮 AI 助手的全局 API 密钥与模型参数'
+            }}
           </p>
         </div>
         <label class="inline-flex shrink-0 items-center gap-2 text-xs text-muted cursor-pointer">
@@ -341,8 +341,18 @@ function removeKey(keyId: string): void {
             >
               <div class="flex items-center gap-2 min-w-0 flex-1">
                 <!-- Provider Cube Icon -->
-                <svg class="h-4 w-4 shrink-0 text-muted group-hover:text-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                <svg
+                  class="h-4 w-4 shrink-0 text-muted group-hover:text-foreground"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                    d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
+                  />
                 </svg>
 
                 <template v-if="editingProviderId === provider.id">
@@ -358,7 +368,9 @@ function removeKey(keyId: string): void {
                   />
                 </template>
                 <template v-else>
-                  <span class="truncate" @dblclick.stop="startEditProvider(provider)">{{ provider.name }}</span>
+                  <span class="truncate" @dblclick.stop="startEditProvider(provider)">{{
+                    provider.name
+                  }}</span>
                 </template>
               </div>
 
@@ -366,8 +378,18 @@ function removeKey(keyId: string): void {
                 <!-- Active Green Status Dot -->
                 <span
                   class="h-2 w-2 rounded-full transition-colors"
-                  :class="isProviderReady(provider) && aiSettingsStore.isProviderEnabled(provider.id) ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.5)]' : 'bg-muted/40'"
-                  :title="aiSettingsStore.isProviderEnabled(provider.id) ? (isProviderReady(provider) ? '已激活并配置 API Key' : '已激活，未配置 Key') : '未激活此供应商'"
+                  :class="
+                    isProviderReady(provider) && aiSettingsStore.isProviderEnabled(provider.id)
+                      ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.5)]'
+                      : 'bg-muted/40'
+                  "
+                  :title="
+                    aiSettingsStore.isProviderEnabled(provider.id)
+                      ? isProviderReady(provider)
+                        ? '已激活并配置 API Key'
+                        : '已激活，未配置 Key'
+                      : '未激活此供应商'
+                  "
                 />
 
                 <!-- Edit Provider Name Button -->
@@ -378,7 +400,12 @@ function removeKey(keyId: string): void {
                   @click.stop="startEditProvider(provider)"
                 >
                   <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                    />
                   </svg>
                 </button>
 
@@ -399,13 +426,25 @@ function removeKey(keyId: string): void {
                   role="switch"
                   :aria-checked="aiSettingsStore.isProviderEnabled(provider.id)"
                   class="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full p-0.5 transition-colors cursor-pointer ml-1"
-                  :class="aiSettingsStore.isProviderEnabled(provider.id) ? 'bg-accent' : 'bg-editor border border-border'"
-                  :title="aiSettingsStore.isProviderEnabled(provider.id) ? '点击取消激活此供应商' : '点击激活此供应商'"
+                  :class="
+                    aiSettingsStore.isProviderEnabled(provider.id)
+                      ? 'bg-accent'
+                      : 'bg-editor border border-border'
+                  "
+                  :title="
+                    aiSettingsStore.isProviderEnabled(provider.id)
+                      ? '点击取消激活此供应商'
+                      : '点击激活此供应商'
+                  "
                   @click.stop="aiSettingsStore.toggleProviderEnabled(provider.id)"
                 >
                   <span
                     class="inline-block h-3 w-3 rounded-full bg-white shadow-xs transition-transform"
-                    :class="aiSettingsStore.isProviderEnabled(provider.id) ? 'translate-x-3' : 'translate-x-0'"
+                    :class="
+                      aiSettingsStore.isProviderEnabled(provider.id)
+                        ? 'translate-x-3'
+                        : 'translate-x-0'
+                    "
                   />
                 </button>
               </div>
@@ -440,9 +479,18 @@ function removeKey(keyId: string): void {
             "
           >
             <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
             </svg>
-            <span>{{ hasActiveKey ? 'ⓘ API Key 设置成功，可正常使用网络服务。' : 'ⓘ 设置 API Key 后即可启用。' }}</span>
+            <span>{{
+              hasActiveKey
+                ? 'ⓘ API Key 设置成功，可正常使用网络服务。'
+                : 'ⓘ 设置 API Key 后即可启用。'
+            }}</span>
           </div>
 
           <!-- Base URL Input -->
@@ -468,7 +516,9 @@ function removeKey(keyId: string): void {
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2">
                 <span class="text-xs font-medium text-foreground">API Key 列表</span>
-                <span class="text-[10px] text-muted">({{ activeProvider.apiKeys.length }} 个密钥)</span>
+                <span class="text-[10px] text-muted"
+                  >({{ activeProvider.apiKeys.length }} 个密钥)</span
+                >
               </div>
               <div class="flex items-center gap-3">
                 <button
@@ -478,7 +528,12 @@ function removeKey(keyId: string): void {
                 >
                   <span>获取 API Key</span>
                   <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                    />
                   </svg>
                 </button>
                 <button
@@ -499,15 +554,23 @@ function removeKey(keyId: string): void {
                 :class="[
                   key.id === activeKeyId
                     ? 'border-accent bg-accent/5 ring-1 ring-accent/30 shadow-xs'
-                    : 'border-border/60 bg-editor/60 hover:border-border'
+                    : 'border-border/60 bg-editor/60 hover:border-border',
                 ]"
                 @click="aiSettingsStore.selectApiKey(key.id)"
               >
                 <!-- Key 选中 Radio 点选标识 -->
                 <div
                   class="h-4 w-4 shrink-0 rounded-full border flex items-center justify-center transition-colors ml-0.5"
-                  :class="key.id === activeKeyId ? 'border-accent bg-accent text-white' : 'border-border bg-editor/40'"
-                  :title="key.id === activeKeyId ? '当前拉取模型的选定 Key' : '点击选中此 Key 用于测试与获取模型'"
+                  :class="
+                    key.id === activeKeyId
+                      ? 'border-accent bg-accent text-white'
+                      : 'border-border bg-editor/40'
+                  "
+                  :title="
+                    key.id === activeKeyId
+                      ? '当前拉取模型的选定 Key'
+                      : '点击选中此 Key 用于测试与获取模型'
+                  "
                 >
                   <div v-if="key.id === activeKeyId" class="h-1.5 w-1.5 rounded-full bg-white" />
                 </div>
@@ -527,7 +590,9 @@ function removeKey(keyId: string): void {
                     aria-label="API Key"
                     class="pr-9 w-full font-mono text-xs"
                     :model-value="aiSettingsStore.getKeyDraft(activeProvider.id, key.id)"
-                    :placeholder="key.hasValue ? key.maskedValue || '已安全保存' : 'sk-xxxxxxxxxxxxxxxx'"
+                    :placeholder="
+                      key.hasValue ? key.maskedValue || '已安全保存' : 'sk-xxxxxxxxxxxxxxxx'
+                    "
                     @update:model-value="
                       aiSettingsStore.setKeyDraft(activeProvider.id, key.id, String($event))
                     "
@@ -539,12 +604,39 @@ function removeKey(keyId: string): void {
                     :title="showPasswordMap[key.id] ? '隐藏 API Key' : '显示 API Key'"
                     @click.stop="showPasswordMap[key.id] = !showPasswordMap[key.id]"
                   >
-                    <svg v-if="!showPasswordMap[key.id]" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    <svg
+                      v-if="!showPasswordMap[key.id]"
+                      class="h-4 w-4"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="1.8"
+                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                      />
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="1.8"
+                        d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                      />
                     </svg>
-                    <svg v-else class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858-5.908a10.025 10.025 0 0110.122 3.937M15 12a3 3 0 11-6 0 3 3 0 016 0zm6 3l-18-18" />
+                    <svg
+                      v-else
+                      class="h-4 w-4"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="1.8"
+                        d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858-5.908a10.025 10.025 0 0110.122 3.937M15 12a3 3 0 11-6 0 3 3 0 016 0zm6 3l-18-18"
+                      />
                     </svg>
                   </button>
                 </div>
@@ -558,7 +650,12 @@ function removeKey(keyId: string): void {
                     @click="fetchModelsForKey(key.id)"
                   >
                     <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M13 10V3L4 14h7v7l9-11h-7z"
+                      />
                     </svg>
                     <span>获取模型</span>
                   </button>
@@ -580,19 +677,34 @@ function removeKey(keyId: string): void {
                     role="switch"
                     :aria-checked="isKeyActivated(activeProvider.id, key.id)"
                     class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors cursor-pointer ml-1"
-                    :class="isKeyActivated(activeProvider.id, key.id) ? 'bg-accent' : 'bg-editor border border-border'"
-                    :title="isKeyActivated(activeProvider.id, key.id) ? '点击取消激活此 Key' : '点击激活此 Key'"
+                    :class="
+                      isKeyActivated(activeProvider.id, key.id)
+                        ? 'bg-accent'
+                        : 'bg-editor border border-border'
+                    "
+                    :title="
+                      isKeyActivated(activeProvider.id, key.id)
+                        ? '点击取消激活此 Key'
+                        : '点击激活此 Key'
+                    "
                     @click="toggleKeyActivation(activeProvider.id, key.id)"
                   >
                     <span
                       class="inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform"
-                      :class="isKeyActivated(activeProvider.id, key.id) ? 'translate-x-4' : 'translate-x-0'"
+                      :class="
+                        isKeyActivated(activeProvider.id, key.id)
+                          ? 'translate-x-4'
+                          : 'translate-x-0'
+                      "
                     />
                   </button>
                 </div>
               </div>
 
-              <div v-if="activeProvider.apiKeys.length === 0" class="rounded border border-dashed border-border p-4 text-center">
+              <div
+                v-if="activeProvider.apiKeys.length === 0"
+                class="rounded border border-dashed border-border p-4 text-center"
+              >
                 <p class="text-xs text-muted mb-2">暂无 API Key</p>
                 <button
                   type="button"
@@ -610,7 +722,10 @@ function removeKey(keyId: string): void {
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2">
                 <span class="text-xs font-medium text-foreground">模型列表</span>
-                <span v-if="activeKey" class="text-[11px] text-accent/90 bg-accent/10 px-2 py-0.5 rounded border border-accent/20 font-medium">
+                <span
+                  v-if="activeKey"
+                  class="text-[11px] text-accent/90 bg-accent/10 px-2 py-0.5 rounded border border-accent/20 font-medium"
+                >
                   当前选中 Key: {{ activeKey.name }}
                 </span>
               </div>
@@ -649,32 +764,50 @@ function removeKey(keyId: string): void {
                   />
 
                   <!-- Inline Edit or Model Info -->
-                  <div v-if="editingModelName === item" class="flex items-center gap-2 min-w-0 flex-1" @click.stop>
+                  <div
+                    v-if="editingModelName === item"
+                    class="flex items-center gap-2 min-w-0 flex-1"
+                    @click.stop
+                  >
                     <UiInput
                       v-model="editModelDraft"
                       class="h-7 text-xs font-mono"
                       @keyup.enter="saveModelName(item)"
                     />
                     <UiButton size="sm" @click="saveModelName(item)">保存</UiButton>
-                    <UiButton size="sm" variant="ghost" @click="editingModelName = ''">取消</UiButton>
+                    <UiButton size="sm" variant="ghost" @click="editingModelName = ''"
+                      >取消</UiButton
+                    >
                   </div>
 
                   <div v-else class="flex items-center gap-2.5 min-w-0 flex-1">
                     <span
                       class="truncate font-mono text-xs font-medium transition-colors"
-                      :class="item === model ? 'text-accent font-bold' : isModelActivated(activeProvider.id, item) ? 'text-foreground' : 'text-muted'"
+                      :class="
+                        item === model
+                          ? 'text-accent font-bold'
+                          : isModelActivated(activeProvider.id, item)
+                            ? 'text-foreground'
+                            : 'text-muted'
+                      "
                     >
                       {{ item }}
                     </span>
                     <!-- Context Badge -->
-                    <span class="shrink-0 rounded bg-border/60 px-1.5 py-0.5 font-mono text-[10px] text-muted">
+                    <span
+                      class="shrink-0 rounded bg-border/60 px-1.5 py-0.5 font-mono text-[10px] text-muted"
+                    >
                       {{ getContextWindowBadge(item) }}
                     </span>
                     <!-- Active Badge -->
                     <span
                       v-if="isModelActivated(activeProvider.id, item)"
                       class="shrink-0 rounded px-1.5 py-0.5 font-sans text-[10px] font-medium"
-                      :class="item === model ? 'bg-accent text-white' : 'bg-accent/20 border border-accent/40 text-accent'"
+                      :class="
+                        item === model
+                          ? 'bg-accent text-white'
+                          : 'bg-accent/20 border border-accent/40 text-accent'
+                      "
                     >
                       {{ item === model ? '主模型' : '已激活' }}
                     </span>
@@ -692,7 +825,12 @@ function removeKey(keyId: string): void {
                     @click="testTargetModel(item)"
                   >
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="1.8"
+                        d="M13 10V3L4 14h7v7l9-11h-7z"
+                      />
                     </svg>
                   </button>
 
@@ -704,7 +842,12 @@ function removeKey(keyId: string): void {
                     @click="startEditModel(item)"
                   >
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="1.8"
+                        d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                      />
                     </svg>
                   </button>
 
@@ -716,7 +859,12 @@ function removeKey(keyId: string): void {
                     @click="removeModel(item)"
                   >
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="1.8"
+                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                      />
                     </svg>
                   </button>
 
@@ -727,7 +875,11 @@ function removeKey(keyId: string): void {
                       role="switch"
                       :aria-checked="isModelActivated(activeProvider.id, item)"
                       :aria-label="`激活/禁用 ${item}`"
-                      :title="isModelActivated(activeProvider.id, item) ? '已激活此模型 (点击禁用)' : '点击激活此模型'"
+                      :title="
+                        isModelActivated(activeProvider.id, item)
+                          ? '已激活此模型 (点击禁用)'
+                          : '点击激活此模型'
+                      "
                       class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors focus:outline-none cursor-pointer"
                       :class="
                         isModelActivated(activeProvider.id, item)
@@ -738,7 +890,11 @@ function removeKey(keyId: string): void {
                     >
                       <span
                         class="inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform"
-                        :class="isModelActivated(activeProvider.id, item) ? 'translate-x-4' : 'translate-x-0'"
+                        :class="
+                          isModelActivated(activeProvider.id, item)
+                            ? 'translate-x-4'
+                            : 'translate-x-0'
+                        "
                       />
                     </button>
                   </div>
@@ -746,15 +902,36 @@ function removeKey(keyId: string): void {
               </div>
 
               <!-- Empty Model List state -->
-              <div v-if="currentKeyModels.length === 0" class="rounded-lg border border-dashed border-border/80 bg-editor/20 p-5 text-center my-1">
-                <svg class="mx-auto h-7 w-7 text-muted/50 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+              <div
+                v-if="currentKeyModels.length === 0"
+                class="rounded-lg border border-dashed border-border/80 bg-editor/20 p-5 text-center my-1"
+              >
+                <svg
+                  class="mx-auto h-7 w-7 text-muted/50 mb-2"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.5"
+                    d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"
+                  />
                 </svg>
                 <p class="text-xs font-medium text-foreground/80 mb-1">
-                  {{ testResult && !testResult.success ? '拉取失败，当前 Key 未获取到可用模型' : '当前 Key 暂无模型' }}
+                  {{
+                    testResult && !testResult.success
+                      ? '拉取失败，当前 Key 未获取到可用模型'
+                      : '当前 Key 暂无模型'
+                  }}
                 </p>
                 <p class="text-[11px] text-muted mb-3">
-                  {{ testResult && !testResult.success ? testResult.message : '请检查 Key 权限后重新拉取，或手动添加模型' }}
+                  {{
+                    testResult && !testResult.success
+                      ? testResult.message
+                      : '请检查 Key 权限后重新拉取，或手动添加模型'
+                  }}
                 </p>
               </div>
 
@@ -766,7 +943,13 @@ function removeKey(keyId: string): void {
                   class="min-w-0 flex-1 font-mono text-xs"
                   @keyup.enter="handleAddNewModel"
                 />
-                <UiButton size="sm" variant="primary" :disabled="!modelDraft.trim()" @click="handleAddNewModel">添加</UiButton>
+                <UiButton
+                  size="sm"
+                  variant="primary"
+                  :disabled="!modelDraft.trim()"
+                  @click="handleAddNewModel"
+                  >添加</UiButton
+                >
                 <UiButton size="sm" variant="ghost" @click="isAddingModel = false">取消</UiButton>
               </div>
 
@@ -782,11 +965,26 @@ function removeKey(keyId: string): void {
             </div>
 
             <!-- Model Test Result Banner -->
-            <div v-if="testModelMessage || testResult" class="rounded-md border border-border p-3 text-xs">
-              <span v-if="testModelMessage" :class="testModelMessage.success ? 'text-emerald-400 font-medium' : 'text-danger font-medium'">
+            <div
+              v-if="testModelMessage || testResult"
+              class="rounded-md border border-border p-3 text-xs"
+            >
+              <span
+                v-if="testModelMessage"
+                :class="
+                  testModelMessage.success
+                    ? 'text-emerald-400 font-medium'
+                    : 'text-danger font-medium'
+                "
+              >
                 {{ testModelMessage.text }}
               </span>
-              <span v-else-if="testResult" :class="testResult.success ? 'text-emerald-400 font-medium' : 'text-danger font-medium'">
+              <span
+                v-else-if="testResult"
+                :class="
+                  testResult.success ? 'text-emerald-400 font-medium' : 'text-danger font-medium'
+                "
+              >
                 {{ testResult.message }}
               </span>
             </div>
@@ -800,4 +998,3 @@ function removeKey(keyId: string): void {
     </UiPanel>
   </section>
 </template>
-

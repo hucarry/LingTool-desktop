@@ -20,7 +20,7 @@ const {
 } = storeToRefs(toolsStore);
 
 onMounted(() => {
-  if (!loadingTools.value && tools.value.length === 0) {
+  if (!loadingTools.value && !toolsStore.toolsLoaded && tools.value.length === 0) {
     toolsStore.fetchTools();
   }
 });

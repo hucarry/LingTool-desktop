@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, reactive, onMounted, nextTick } from 'vue';
+import { computed, ref, onBeforeUnmount, onMounted, nextTick } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useAiSettingsStore } from '../stores/aiSettings';
 import { useQuikChat } from '../composables/useQuikChat';
@@ -7,132 +7,32 @@ import { useI18n } from '../composables/useI18n';
 import type { AiChatMessage } from '../types';
 import type { AiProviderView, AiApiKeyView } from '../types/models';
 
-const isOpen = ref(false);
-const position = reactive({ x: 100, y: 100 });
-const isDragging = ref(false);
-const snapState = ref<'none' | 'left' | 'right'>('none');
-const isEdgeCollapsed = ref(false);
+import { useAiChatPosition } from './ai/useAiChatPosition';
+import { useAiClipboard } from './ai/useAiClipboard';
 
-const dragStart = { x: 0, y: 0, origX: 0, origY: 0 };
-
-// ------------------------
-// 悬浮球拖拽贴边与位置持久化保存
-// ------------------------
-const BUBBLE_SIZE = 38;
-const MARGIN = 16;
-const BUBBLE_STORAGE_KEY = 'toolhub.ai_chat_bubble_position';
-
-const bubblePos = reactive({ x: 0, y: 0 });
-const isBubbleDragging = ref(false);
-const bubbleDragStart = { x: 0, y: 0, origX: 0, origY: 0, moveDist: 0 };
-
-function loadBubblePosition() {
-  const defaultX = window.innerWidth - BUBBLE_SIZE - MARGIN;
-  const defaultY = window.innerHeight - BUBBLE_SIZE - MARGIN;
-
-  try {
-    const raw = localStorage.getItem(BUBBLE_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
-        const maxX = Math.max(MARGIN, window.innerWidth - BUBBLE_SIZE - MARGIN);
-        const maxY = Math.max(MARGIN, window.innerHeight - BUBBLE_SIZE - MARGIN);
-        bubblePos.x = Math.max(MARGIN, Math.min(parsed.x, maxX));
-        bubblePos.y = Math.max(MARGIN, Math.min(parsed.y, maxY));
-        return;
-      }
-    }
-  } catch (e) {
-    console.warn('Failed to parse saved bubble position:', e);
-  }
-
-  bubblePos.x = defaultX;
-  bubblePos.y = defaultY;
-}
-
-function saveBubblePosition() {
-  try {
-    localStorage.setItem(BUBBLE_STORAGE_KEY, JSON.stringify({ x: bubblePos.x, y: bubblePos.y }));
-  } catch (e) {
-    console.warn('Failed to save bubble position:', e);
-  }
-}
-
-function snapBubbleToEdge() {
-  const maxX = window.innerWidth - BUBBLE_SIZE - MARGIN;
-  const maxY = window.innerHeight - BUBBLE_SIZE - MARGIN;
-
-  const distLeft = bubblePos.x - MARGIN;
-  const distRight = maxX - bubblePos.x;
-
-  if (distLeft < distRight) {
-    bubblePos.x = MARGIN;
-  } else {
-    bubblePos.x = maxX;
-  }
-
-  bubblePos.y = Math.max(MARGIN, Math.min(bubblePos.y, maxY));
-  saveBubblePosition();
-}
-
-function onBubbleMouseDown(e: MouseEvent) {
-  if (e.button !== 0) return;
-  isBubbleDragging.value = false;
-  bubbleDragStart.x = e.clientX;
-  bubbleDragStart.y = e.clientY;
-  bubbleDragStart.origX = bubblePos.x;
-  bubbleDragStart.origY = bubblePos.y;
-  bubbleDragStart.moveDist = 0;
-
-  window.addEventListener('mousemove', onBubbleMouseMove);
-  window.addEventListener('mouseup', onBubbleMouseUp);
-}
-
-function onBubbleMouseMove(e: MouseEvent) {
-  const dx = e.clientX - bubbleDragStart.x;
-  const dy = e.clientY - bubbleDragStart.y;
-  const dist = Math.hypot(dx, dy);
-  bubbleDragStart.moveDist = dist;
-
-  if (dist > 4) {
-    isBubbleDragging.value = true;
-  }
-
-  const maxX = window.innerWidth - BUBBLE_SIZE;
-  const maxY = window.innerHeight - BUBBLE_SIZE;
-
-  bubblePos.x = Math.max(0, Math.min(bubbleDragStart.origX + dx, maxX));
-  bubblePos.y = Math.max(0, Math.min(bubbleDragStart.origY + dy, maxY));
-}
-
-function onBubbleMouseUp() {
-  window.removeEventListener('mousemove', onBubbleMouseMove);
-  window.removeEventListener('mouseup', onBubbleMouseUp);
-
-  if (bubbleDragStart.moveDist < 5) {
-    toggleOpen();
-  } else {
-    snapBubbleToEdge();
-  }
-
-  setTimeout(() => {
-    isBubbleDragging.value = false;
-  }, 50);
-}
-
-function handleWindowResize() {
-  const maxX = Math.max(MARGIN, window.innerWidth - BUBBLE_SIZE - MARGIN);
-  const maxY = Math.max(MARGIN, window.innerHeight - BUBBLE_SIZE - MARGIN);
-  if (bubblePos.x > maxX / 2) {
-    bubblePos.x = maxX;
-  } else {
-    bubblePos.x = MARGIN;
-  }
-  bubblePos.y = Math.max(MARGIN, Math.min(bubblePos.y, maxY));
-}
+const {
+  isOpen,
+  position,
+  isDragging,
+  snapState,
+  isEdgeCollapsed,
+  bubblePos,
+  isBubbleDragging,
+  onBubbleMouseDown,
+  toggleOpen,
+  isExpandedWidth,
+  toggleExpandedWidth,
+  toggleEdgeCollapse,
+  onMouseDown,
+} = useAiChatPosition(scrollToBottom);
+const {
+  copy: copyMessageContent,
+  copied: copiedMessageId,
+  failed: failedMessageId,
+} = useAiClipboard();
 
 const aiSettingsStore = useAiSettingsStore();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const {
   apiBase,
   hasApiKey,
@@ -237,19 +137,11 @@ function getContextWindowBadge(modelName: string): string {
 
 const { messages, addMessage, appendMessage, clearMessages } = useQuikChat();
 
-const copiedMessageId = ref<number | null>(null);
-
-function copyMessageContent(content: string, msgId?: number): void {
-  if (!content) return;
-  navigator.clipboard.writeText(content);
-  if (msgId !== undefined) {
-    copiedMessageId.value = msgId;
-    setTimeout(() => {
-      if (copiedMessageId.value === msgId) {
-        copiedMessageId.value = null;
-      }
-    }, 2000);
-  }
+function copyLabel(id: number) {
+  const zh = locale.value === 'zh-CN';
+  if (failedMessageId.value === id) return zh ? '复制失败' : 'Copy failed';
+  if (copiedMessageId.value === id) return zh ? '已复制' : 'Copied';
+  return zh ? '复制' : 'Copy';
 }
 
 function handleClearChat(): void {
@@ -275,139 +167,14 @@ function regenerateLastResponse(): void {
   handleSendFromInput();
 }
 
+let welcomeTimer: number | undefined;
 onMounted(() => {
-  loadBubblePosition();
-
-  position.x = window.innerWidth - 360 - 20;
-  position.y = window.innerHeight - 560;
-  snapState.value = 'right';
-
-  window.addEventListener('resize', handleWindowResize);
-
-  // 欢迎语
-  setTimeout(() => {
-    addMessage({
-      content: t('aiChat.welcome'),
-      userString: 'ai',
-      align: 'left',
-    });
+  welcomeTimer = window.setTimeout(() => {
+    if (messages.value.length === 0) handleClearChat();
     scrollToBottom();
   }, 300);
 });
-
-function toggleOpen() {
-  isOpen.value = !isOpen.value;
-  if (isOpen.value) {
-    isEdgeCollapsed.value = false;
-    const panelWidth = isExpandedWidth.value ? 780 : 360;
-    const panelHeight = 520;
-
-    let targetX =
-      bubblePos.x < window.innerWidth / 2
-        ? Math.max(MARGIN, bubblePos.x)
-        : Math.min(window.innerWidth - panelWidth - MARGIN, bubblePos.x + BUBBLE_SIZE - panelWidth);
-
-    let targetY = Math.min(
-      window.innerHeight - panelHeight - MARGIN,
-      Math.max(MARGIN, bubblePos.y + BUBBLE_SIZE - panelHeight)
-    );
-
-    position.x = Math.max(MARGIN, targetX);
-    position.y = Math.max(MARGIN, targetY);
-
-    if (bubblePos.x < window.innerWidth / 2) {
-      snapState.value = 'left';
-    } else {
-      snapState.value = 'right';
-    }
-
-    scrollToBottom();
-  }
-}
-
-const isExpandedWidth = ref(false);
-
-function toggleExpandedWidth(): void {
-  const oldWidth = isExpandedWidth.value ? 780 : 360;
-  const rightEdge = position.x + oldWidth;
-
-  isExpandedWidth.value = !isExpandedWidth.value;
-  const newWidth = isExpandedWidth.value ? 780 : 360;
-
-  // 如果靠右吸附或在屏幕右半侧，收起/展开时保持右边缘与右边框贴合
-  if (snapState.value === 'right' || rightEdge >= window.innerWidth - 60) {
-    position.x = window.innerWidth - newWidth - 20;
-    snapState.value = 'right';
-  } else if (rightEdge > window.innerWidth / 2) {
-    let newX = rightEdge - newWidth;
-    if (newX + newWidth > window.innerWidth - 20) {
-      newX = window.innerWidth - newWidth - 20;
-    }
-    position.x = Math.max(20, newX);
-  } else {
-    let newX = position.x;
-    if (newX + newWidth > window.innerWidth - 20) {
-      newX = Math.max(20, window.innerWidth - newWidth - 20);
-    }
-    position.x = newX;
-  }
-}
-
-function toggleEdgeCollapse() {
-  isEdgeCollapsed.value = !isEdgeCollapsed.value;
-}
-
-function onMouseDown(e: MouseEvent) {
-  isDragging.value = false;
-  dragStart.x = e.clientX;
-  dragStart.y = e.clientY;
-  dragStart.origX = position.x;
-  dragStart.origY = position.y;
-  window.addEventListener('mousemove', onMouseMove);
-  window.addEventListener('mouseup', onMouseUp);
-}
-
-function onMouseMove(e: MouseEvent) {
-  isDragging.value = true;
-  isEdgeCollapsed.value = false;
-
-  const width = isExpandedWidth.value ? 780 : 360;
-  const height = 520;
-  const maxX = window.innerWidth - width;
-  const maxY = window.innerHeight - height;
-
-  const rawX = dragStart.origX + (e.clientX - dragStart.x);
-  const rawY = dragStart.origY + (e.clientY - dragStart.y);
-
-  position.x = Math.max(0, Math.min(rawX, maxX));
-  position.y = Math.max(0, Math.min(rawY, maxY));
-}
-
-function onMouseUp() {
-  window.removeEventListener('mousemove', onMouseMove);
-  window.removeEventListener('mouseup', onMouseUp);
-
-  setTimeout(() => {
-    isDragging.value = false;
-  }, 0);
-
-  const width = isExpandedWidth.value ? 780 : 360;
-  const maxX = window.innerWidth - width;
-  const snapDist = 50;
-
-  if (position.x < snapDist) {
-    position.x = 0;
-    snapState.value = 'left';
-    isEdgeCollapsed.value = true;
-  } else if (position.x > maxX - snapDist) {
-    position.x = maxX;
-    snapState.value = 'right';
-    isEdgeCollapsed.value = true;
-  } else {
-    snapState.value = 'none';
-    isEdgeCollapsed.value = false;
-  }
-}
+onBeforeUnmount(() => clearTimeout(welcomeTimer));
 
 // ------------------------
 // Chat 通信模块 (接入 QuikChat Headless)
@@ -550,7 +317,7 @@ async function handleSendFromInput() {
           {
             '-translate-x-full': isEdgeCollapsed && snapState === 'left',
             'translate-x-full': isEdgeCollapsed && snapState === 'right',
-          }
+          },
         ]"
       >
         <!-- 主内容包裹层 -->
@@ -580,7 +347,9 @@ async function handleSendFromInput() {
                 </svg>
               </div>
               <div class="flex items-center gap-1.5 min-w-0">
-                <span class="text-xs font-semibold tracking-wide text-foreground leading-tight truncate">
+                <span
+                  class="text-xs font-semibold tracking-wide text-foreground leading-tight truncate"
+                >
                   {{ t('aiChat.title') }}
                 </span>
                 <span class="max-w-28 truncate text-[10px] text-muted leading-tight">
@@ -597,7 +366,12 @@ async function handleSendFromInput() {
                 @click.stop="handleClearChat"
               >
                 <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                  />
                 </svg>
               </button>
               <!-- 宽屏展开/恢复模式切换按钮 -->
@@ -607,11 +381,33 @@ async function handleSendFromInput() {
                 :title="isExpandedWidth ? '恢复标准宽度 (360px)' : '展开宽屏模式 (820px 红框宽度)'"
                 @click.stop="toggleExpandedWidth"
               >
-                <svg v-if="!isExpandedWidth" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                <svg
+                  v-if="!isExpandedWidth"
+                  class="h-3.5 w-3.5"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                    d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"
+                  />
                 </svg>
-                <svg v-else class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 15L4 20m0 0h4m-4 0v-4m11 4l5-5m-5 5v-4m5 4h-4M9 9L4 4m0 0h4m-4 0v4m11-4l5 5m-5-5v4m5-4h-4" />
+                <svg
+                  v-else
+                  class="h-3.5 w-3.5"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                    d="M9 15L4 20m0 0h4m-4 0v-4m11 4l5-5m-5 5v-4m5 4h-4M9 9L4 4m0 0h4m-4 0v4m11-4l5 5m-5-5v4m5-4h-4"
+                  />
                 </svg>
               </button>
               <!-- 关闭按钮 -->
@@ -653,7 +449,9 @@ async function handleSendFromInput() {
                     {{ msg.content }}
                   </div>
                   <!-- Message Action Buttons (Copy / Regenerate) -->
-                  <div class="flex items-center gap-2.5 px-1 text-[11px] text-muted opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div
+                    class="flex items-center gap-2.5 px-1 text-[11px] text-muted opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
                     <button
                       type="button"
                       class="flex items-center gap-1 hover:text-foreground cursor-pointer transition-colors"
@@ -661,9 +459,14 @@ async function handleSendFromInput() {
                       @click="copyMessageContent(msg.content, msg.msgid)"
                     >
                       <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                        />
                       </svg>
-                      <span>{{ copiedMessageId === msg.msgid ? '已复制' : '复制' }}</span>
+                      <span>{{ copyLabel(msg.msgid) }}</span>
                     </button>
 
                     <button
@@ -674,7 +477,12 @@ async function handleSendFromInput() {
                       @click="regenerateLastResponse"
                     >
                       <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                        />
                       </svg>
                       <span>重新生成</span>
                     </button>
@@ -723,8 +531,18 @@ async function handleSendFromInput() {
             >
               <div class="flex items-center justify-between border-b border-border/40 pb-1.5 px-1">
                 <div class="flex items-center gap-1.5 font-semibold text-foreground">
-                  <svg class="h-3.5 w-3.5 text-accent shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 01-2-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                  <svg
+                    class="h-3.5 w-3.5 text-accent shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="1.8"
+                      d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 01-2-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+                    />
                   </svg>
                   <span>选择激活 Key 与模型</span>
                 </div>
@@ -754,7 +572,9 @@ async function handleSendFromInput() {
                     </div>
 
                     <div class="flex items-center gap-2 shrink-0">
-                      <span class="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.5)]" />
+                      <span
+                        class="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.5)]"
+                      />
                       <svg
                         class="h-3.5 w-3.5 text-muted transition-transform duration-200"
                         :class="isProviderCollapsed(prov.id) ? '' : 'rotate-180'"
@@ -762,7 +582,12 @@ async function handleSendFromInput() {
                         viewBox="0 0 24 24"
                         stroke="currentColor"
                       >
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M19 9l-7 7-7-7"
+                        />
                       </svg>
                     </div>
                   </div>
@@ -777,7 +602,9 @@ async function handleSendFromInput() {
                       <!-- Key 标识与掩码 -->
                       <div class="flex items-center justify-between px-1 text-[11px] text-muted">
                         <span class="font-medium text-accent truncate">🔑 {{ key.name }}</span>
-                        <span class="font-mono text-[10px] text-muted/70">{{ key.maskedValue }}</span>
+                        <span class="font-mono text-[10px] text-muted/70">{{
+                          key.maskedValue
+                        }}</span>
                       </div>
 
                       <!-- Key 关联模型列表 -->
@@ -786,37 +613,58 @@ async function handleSendFromInput() {
                           v-for="mName in getKeyModels(prov, key)"
                           :key="mName"
                           class="flex items-center justify-between px-2 py-1 rounded text-xs cursor-pointer transition-colors"
-                          :class="prov.id === activeProvider?.id && key.id === activeKey?.id && mName === aiModel ? 'bg-accent/20 border border-accent/50 text-accent font-semibold' : 'hover:bg-hovered/50 text-foreground'"
+                          :class="
+                            prov.id === activeProvider?.id &&
+                            key.id === activeKey?.id &&
+                            mName === aiModel
+                              ? 'bg-accent/20 border border-accent/50 text-accent font-semibold'
+                              : 'hover:bg-hovered/50 text-foreground'
+                          "
                           @click="activateKeyAndModel(prov.id, key.id, mName)"
                         >
                           <span class="font-mono text-xs truncate">{{ mName }}</span>
                           <div class="flex items-center gap-1.5 shrink-0">
-                            <span class="rounded bg-border/60 px-1 py-0.5 text-[9px] text-muted font-mono">
+                            <span
+                              class="rounded bg-border/60 px-1 py-0.5 text-[9px] text-muted font-mono"
+                            >
                               {{ getContextWindowBadge(mName) }}
                             </span>
                             <input
                               type="radio"
                               :name="`key-model-${prov.id}-${key.id}`"
-                              :checked="prov.id === activeProvider?.id && key.id === activeKey?.id && mName === aiModel"
+                              :checked="
+                                prov.id === activeProvider?.id &&
+                                key.id === activeKey?.id &&
+                                mName === aiModel
+                              "
                               class="h-3 w-3 text-accent border-border focus:ring-accent cursor-pointer"
                               @change="activateKeyAndModel(prov.id, key.id, mName)"
                             />
                           </div>
                         </div>
 
-                        <p v-if="getKeyModels(prov, key).length === 0" class="p-1 text-center text-[10px] text-muted">
+                        <p
+                          v-if="getKeyModels(prov, key).length === 0"
+                          class="p-1 text-center text-[10px] text-muted"
+                        >
                           该 Key 暂无已关联模型
                         </p>
                       </div>
                     </div>
 
-                    <p v-if="getActivatedKeysForProvider(prov).length === 0" class="p-2 text-center text-[10px] text-muted">
+                    <p
+                      v-if="getActivatedKeysForProvider(prov).length === 0"
+                      class="p-2 text-center text-[10px] text-muted"
+                    >
                       该供应商暂无已激活的 Key
                     </p>
                   </div>
                 </div>
 
-                <div v-if="activatedProviders.length === 0" class="p-4 text-center text-xs text-muted">
+                <div
+                  v-if="activatedProviders.length === 0"
+                  class="p-4 text-center text-xs text-muted"
+                >
                   暂无已激活的供应商
                 </div>
               </div>
@@ -845,10 +693,22 @@ async function handleSendFromInput() {
                     title="切换已激活的供应商"
                     @click="isActivatedProviderDropdownOpen = !isActivatedProviderDropdownOpen"
                   >
-                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_4px_rgba(16,185,129,0.6)] shrink-0" />
+                    <span
+                      class="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_4px_rgba(16,185,129,0.6)] shrink-0"
+                    />
                     <span class="truncate font-medium text-xs">{{ currentProviderName }}</span>
-                    <svg class="h-3 w-3 text-muted shrink-0 ml-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                    <svg
+                      class="h-3 w-3 text-muted shrink-0 ml-0.5"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M19 9l-7 7-7-7"
+                      />
                     </svg>
                   </button>
 
@@ -858,16 +718,25 @@ async function handleSendFromInput() {
                       v-if="isActivatedProviderDropdownOpen"
                       class="absolute bottom-8 left-0 z-130 w-44 rounded-md border border-border bg-sidebar/95 p-1 shadow-xl backdrop-blur-xl space-y-0.5 text-xs"
                     >
-                      <div class="px-2 py-1 border-b border-border/40 text-[10px] text-muted font-medium flex items-center justify-between">
+                      <div
+                        class="px-2 py-1 border-b border-border/40 text-[10px] text-muted font-medium flex items-center justify-between"
+                      >
                         <span>已激活供应商</span>
-                        <span class="text-[9px] bg-emerald-500/10 text-emerald-400 px-1 rounded font-mono">单选</span>
+                        <span
+                          class="text-[9px] bg-emerald-500/10 text-emerald-400 px-1 rounded font-mono"
+                          >单选</span
+                        >
                       </div>
 
                       <div
                         v-for="prov in activatedProviders"
                         :key="prov.id"
                         class="flex items-center justify-between px-2 py-1.5 rounded text-xs cursor-pointer transition-colors"
-                        :class="prov.id === activeProvider?.id ? 'bg-accent/15 text-accent font-medium border border-accent/30' : 'hover:bg-hovered/60 text-foreground'"
+                        :class="
+                          prov.id === activeProvider?.id
+                            ? 'bg-accent/15 text-accent font-medium border border-accent/30'
+                            : 'hover:bg-hovered/60 text-foreground'
+                        "
                         @click="selectActivatedProvider(prov.id)"
                       >
                         <span class="truncate">{{ prov.name }}</span>
@@ -881,7 +750,10 @@ async function handleSendFromInput() {
                         />
                       </div>
 
-                      <div v-if="activatedProviders.length === 0" class="p-2 text-center text-[11px] text-muted">
+                      <div
+                        v-if="activatedProviders.length === 0"
+                        class="p-2 text-center text-[11px] text-muted"
+                      >
                         暂无已激活供应商
                       </div>
                     </div>
@@ -895,8 +767,18 @@ async function handleSendFromInput() {
                     class="flex h-6.5 items-center gap-1.5 rounded-md border border-border/60 bg-sidebar/90 px-2 py-0.5 text-xs text-foreground hover:border-accent/60 transition-colors cursor-pointer max-w-44 truncate"
                     @click="isModelSelectorOpen = !isModelSelectorOpen"
                   >
-                    <svg class="h-3.5 w-3.5 text-accent shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                    <svg
+                      class="h-3.5 w-3.5 text-accent shrink-0"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="1.8"
+                        d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
+                      />
                     </svg>
                     <span class="truncate font-mono text-[11px]">
                       {{ aiModel || '未选择模型' }}

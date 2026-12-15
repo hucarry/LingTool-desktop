@@ -10,7 +10,9 @@ withDefaults(
 </script>
 
 <template>
-  <aside :class="['flex h-full flex-col border-l border-border bg-sidebar shadow-drawer', widthClass]">
+  <aside
+    :class="['flex h-full flex-col border-l border-border bg-sidebar shadow-drawer', widthClass]"
+  >
     <slot />
   </aside>
 </template>

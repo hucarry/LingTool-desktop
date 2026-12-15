@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { storeToRefs } from 'pinia';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 import { bridge } from '../services/bridge';
 import { useI18n } from '../composables/useI18n';
@@ -20,8 +20,86 @@ import type {
   ToolUpdatedMessage,
 } from '../types';
 
+const libraryKey = 'toolhub.tools.library.v1';
+type ToolUsage = { id: string; count: number; lastUsed: number };
+type Library = { favorites: string[]; usage: ToolUsage[]; layout: 'cards' | 'list' };
+
+function readLibrary(): Library {
+  const state: Library = { favorites: [], usage: [], layout: 'cards' };
+  try {
+    const data = JSON.parse(localStorage.getItem(libraryKey) ?? '{}');
+    if (data?.layout === 'list') state.layout = 'list';
+    if (Array.isArray(data?.favorites)) {
+      state.favorites = Array.from(
+        new Set<string>(data.favorites.filter((id: unknown) => typeof id === 'string'))
+      );
+    }
+    if (Array.isArray(data?.usage)) {
+      const seen = new Set<string>();
+      for (const row of data.usage) {
+        if (
+          typeof row?.id !== 'string' ||
+          seen.has(row.id) ||
+          !Number.isSafeInteger(row.count) ||
+          row.count < 1 ||
+          !Number.isSafeInteger(row.lastUsed) ||
+          row.lastUsed < 0 ||
+          row.lastUsed > 8640000000000000
+        )
+          continue;
+        seen.add(row.id);
+        state.usage.push({ id: row.id, count: row.count, lastUsed: row.lastUsed });
+      }
+    }
+  } catch {
+    /* Storage can be unavailable in a private webview. */
+  }
+  return state;
+}
+
 export const useToolsStore = defineStore('tools', () => {
   const tools = ref<ToolItem[]>([]);
+  const library = ref(readLibrary());
+  const toolsLoaded = ref(false);
+  const favoriteIds = computed(() => new Set(library.value.favorites));
+  const usageById = computed(() => new Map(library.value.usage.map((row) => [row.id, row])));
+  const layout = computed(() => library.value.layout);
+
+  function saveLibrary() {
+    try {
+      localStorage.setItem(libraryKey, JSON.stringify(library.value));
+    } catch {
+      /* Keep the in-memory library usable when storage is full. */
+    }
+  }
+
+  function setLayout(value: Library['layout']) {
+    library.value.layout = value;
+    saveLibrary();
+  }
+
+  function toggleFavorite(id: string) {
+    library.value.favorites = favoriteIds.value.has(id)
+      ? library.value.favorites.filter((item) => item !== id)
+      : [...library.value.favorites, id];
+    saveLibrary();
+  }
+
+  function recordLaunch(id: string) {
+    if (!tools.value.some((tool) => tool.id === id)) return;
+    const count = (usageById.value.get(id)?.count ?? 0) + 1;
+    library.value.usage = [
+      { id, count, lastUsed: Date.now() },
+      ...library.value.usage.filter((row) => row.id !== id),
+    ];
+    saveLibrary();
+  }
+
+  function recentTools(items: ToolItem[]) {
+    const byId = new Map(items.map((tool) => [tool.id, tool]));
+    return library.value.usage.flatMap((row) => byId.get(row.id) ?? []);
+  }
+
   const loadingTools = ref(false);
   const addingTool = ref(false);
   const updatingTool = ref(false);
@@ -162,6 +240,7 @@ export const useToolsStore = defineStore('tools', () => {
       type: 'openUrlTool',
       toolId,
     });
+    recordLaunch(toolId);
   }
 
   function runToolInTerminal(payload: {
@@ -170,10 +249,16 @@ export const useToolsStore = defineStore('tools', () => {
     runtimePath?: string;
   }): void {
     runnerState.runToolInTerminal(payload);
+    recordLaunch(payload.toolId);
   }
 
   function handleToolsMessage(message: ToolsMessage): void {
     tools.value = message.tools;
+    toolsLoaded.value = true;
+    const live = new Set(message.tools.map((tool) => tool.id));
+    library.value.favorites = library.value.favorites.filter((id) => live.has(id));
+    library.value.usage = library.value.usage.filter((row) => live.has(row.id));
+    saveLibrary();
     resetBusyStates();
   }
 
@@ -199,6 +284,13 @@ export const useToolsStore = defineStore('tools', () => {
 
   return {
     tools,
+    toolsLoaded,
+    favoriteIds,
+    usageById,
+    layout,
+    setLayout,
+    toggleFavorite,
+    recentTools,
     loadingTools,
     addingTool,
     updatingTool,
