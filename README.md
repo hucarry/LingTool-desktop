@@ -2,7 +2,7 @@
 
 本项目是一个面向 Windows 的本地工具管理平台，用于统一管理和运行 Python、Node、命令行、可执行文件与 URL 工具。桌面宿主基于 `Photino.NET`，前端基于 `Vue 3 + Vite + Pinia`，工具注册表持久化到根目录 `tools.db`。
 
-长期维护约束与模块边界见 [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)，Python 插件开发规范见 [`docs/PYTHON_PLUGIN_BEST_PRACTICES.md`](./docs/PYTHON_PLUGIN_BEST_PRACTICES.md)。
+长期维护约束与模块边界见 [`docs/architecture/ARCHITECTURE.md`](./docs/architecture/ARCHITECTURE.md)，Python 插件开发规范见 [`docs/features/PYTHON_PLUGIN_BEST_PRACTICES.md`](./docs/features/PYTHON_PLUGIN_BEST_PRACTICES.md)，更多工程文档与 Git 中文提交规范见 [`docs/README.md`](./docs/README.md) 与 [`docs/git/COMMIT_CONVENTION.md`](./docs/git/COMMIT_CONVENTION.md)。
 
 ## 项目定位
 
@@ -36,8 +36,8 @@
 ## 环境要求
 
 - Windows 10 或 Windows 11
-- `.NET SDK 8.x`
-- `Node.js 18+`
+- `.NET SDK 10.x (net10.0)`
+- `Node.js 20.19+ (20.x) / >=22.12`
 - `npm 9+`
 
 ## 快速开始
@@ -254,7 +254,7 @@ npm run generate:bridge-types
 - 若启用便携 Python 且启用 pip，pip 仅保证安装到发布目录下的 `.\\python`
 - `publish.ps1` 不会自动打包 Node.js；Node 工具仍依赖目标机器的 `node.exe` 或显式 `runtimePath`
 
-工具执行的信任边界、路径检查、配置导入风险和权限建议见 [`docs/SECURITY_MODEL.md`](./docs/SECURITY_MODEL.md)。
+工具执行的信任边界、路径检查、配置导入风险和权限建议见 [`docs/architecture/SECURITY_MODEL.md`](./docs/architecture/SECURITY_MODEL.md)。
 
 发布完成后，输出目录内会生成 `release-manifest.txt`，用于记录本次发布使用的运行时和分发约束。
 

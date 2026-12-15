@@ -1,6 +1,6 @@
 # ToolHub 项目优化和修复完成报告
 
-> 本文件是 2026-06-22 的历史执行记录，不再作为当前架构规范。当前约束与维护入口见 [`ARCHITECTURE.md`](./ARCHITECTURE.md)。
+> 本文件是 2026-06-22 的历史执行记录，不再作为当前架构规范。当前约束与维护入口见 [`ARCHITECTURE.md`](../architecture/ARCHITECTURE.md)。
 
 **执行时间**: 2026-06-22  
 **项目**: ToolHub Desktop 插件管理平台  

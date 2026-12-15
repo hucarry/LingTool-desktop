@@ -35,7 +35,7 @@ tools.db / AppData / child processes / PTY / HTTP
 
 - 工具命令拼装由 `RunCommandBuilder` 统一负责，若卡片未指定 `cwd`，系统会自动将 `tool.Path` 所在文件夹解析为默认工作目录。
 - 针对 Python 工具，启动时自动注入 `PYTHONPATH` 环境变量。发布版便携 Python 通过 `Lib/site-packages/toolhub.pth` 自动将脚本目录、当前工作目录及 `PYTHONPATH` 补入 `sys.path`，突破嵌入式 Python 的隔离模式限制。
-- 插件编写规范与代码模板详见 [`docs/PYTHON_PLUGIN_BEST_PRACTICES.md`](./PYTHON_PLUGIN_BEST_PRACTICES.md)。
+- 插件编写规范与代码模板详见 [`docs/features/PYTHON_PLUGIN_BEST_PRACTICES.md`](../features/PYTHON_PLUGIN_BEST_PRACTICES.md)。
 
 ## 桥接协议
 
