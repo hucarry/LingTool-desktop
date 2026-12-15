@@ -174,7 +174,7 @@ internal static class ToolRegistryMapper
         }
 
         var ids = file.Tools
-            .Select(tool => tool.Id.Trim().ToLowerInvariant())
+            .Select(tool => (tool.Id ?? string.Empty).Trim().ToLowerInvariant())
             .OrderBy(id => id)
             .ToArray();
 

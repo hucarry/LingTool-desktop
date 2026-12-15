@@ -9,6 +9,12 @@ public sealed class ArgsSpecV1
     public List<ArgTokenSpec> Argv { get; set; } = new();
 }
 
+public sealed class ArgVisibilityCondition
+{
+    public string Field { get; set; } = string.Empty;
+    public string Value { get; set; } = string.Empty;
+}
+
 public sealed class ArgFieldSpec
 {
     public string Name { get; set; } = string.Empty;
@@ -18,6 +24,10 @@ public sealed class ArgFieldSpec
     public string? Description { get; set; }
 
     public string Kind { get; set; } = "text";
+
+    public string? Group { get; set; }
+
+    public ArgVisibilityCondition? VisibleWhen { get; set; }
 
     public bool Required { get; set; }
 

@@ -12,7 +12,6 @@ public sealed class ToolRegistry : IToolRegistry
     private readonly IValidator<ToolDefinition> _validator;
     private readonly object _syncRoot = new();
 
-    private DateTime _lastLoadedUtc = DateTime.MinValue;
     private DateTime _lastCheckedUtc = DateTime.MinValue;
     private List<ToolDefinition> _tools = new();
 
@@ -31,7 +30,6 @@ public sealed class ToolRegistry : IToolRegistry
         _validator = validator;
         _fileStore = new ToolRegistryFileStore(toolsFilePath, jsonOptions);
 
-        _fileStore.EnsureExists();
         Reload(force: true);
     }
 
@@ -55,177 +53,72 @@ public sealed class ToolRegistry : IToolRegistry
 
         lock (_syncRoot)
         {
-            var tool = _tools.FirstOrDefault(item => string.Equals(item.Id, toolId, StringComparison.Ordinal));
+            var tool = _tools.FirstOrDefault(item => string.Equals(item.Id, toolId, StringComparison.OrdinalIgnoreCase));
             return tool is null
                 ? null
                 : ToolRegistryMapper.BuildToolView(tool, _fileStore.GetBaseDirectory());
         }
     }
 
-    public ToolItem AddTool(ToolDefinition source)
+    public ToolItem AddTool(ToolDefinition source) => WriteTool(source, update: false);
+
+    public ToolItem UpdateTool(ToolDefinition source) => WriteTool(source, update: true);
+
+    private ToolItem WriteTool(ToolDefinition source, bool update)
     {
         lock (_syncRoot)
         {
             var candidate = ToolRegistryMapper.NormalizeDefinition(source);
+            var result = _validator.Validate(candidate);
+            if (!result.IsValid)
+                throw new InvalidOperationException($"Tool validation failed: {result}");
 
-            // Validate input
-            var validationResult = _validator.Validate(candidate);
-            if (!validationResult.IsValid)
-            {
-                throw new InvalidOperationException(
-                    $"Tool validation failed: {validationResult}"
-                );
-            }
+            var view = ToolRegistryMapper.BuildToolView(candidate, _fileStore.GetBaseDirectory());
+            if (!view.Valid)
+                throw new InvalidOperationException(view.ValidationMessage ?? ToolErrorMessages.ToolConfigurationInvalid);
 
-            var registryFile = _fileStore.Read();
-
-            var duplicate = registryFile.Tools.Any(item =>
-                string.Equals(item.Id?.Trim(), candidate.Id, StringComparison.OrdinalIgnoreCase)
-            );
-            if (duplicate)
-            {
-                throw new InvalidOperationException(ToolErrorMessages.ToolIdAlreadyExists(candidate.Id));
-            }
-
-            var validatedCandidate = ToolRegistryMapper.BuildToolView(candidate, _fileStore.GetBaseDirectory());
-            if (!validatedCandidate.Valid)
-            {
-                throw new InvalidOperationException(
-                    validatedCandidate.ValidationMessage ?? ToolErrorMessages.ToolConfigurationInvalid
-                );
-            }
-
-            registryFile.Tools.Add(candidate);
-            _fileStore.Save(registryFile);
-
-            _tools = registryFile.Tools
-                .Select(ToolRegistryMapper.NormalizeDefinition)
-                .ToList();
-            _lastLoadedUtc = _fileStore.GetLastWriteTimeUtc();
-
-            return ToolRegistryMapper.CloneTool(validatedCandidate);
-        }
-    }
-
-    public ToolItem UpdateTool(ToolDefinition source)
-    {
-        lock (_syncRoot)
-        {
-            var candidate = ToolRegistryMapper.NormalizeDefinition(source);
-
-            // Validate input
-            var validationResult = _validator.Validate(candidate);
-            if (!validationResult.IsValid)
-            {
-                throw new InvalidOperationException(
-                    $"Tool validation failed: {validationResult}"
-                );
-            }
-
-            var registryFile = _fileStore.Read();
-
-            var existingIndex = registryFile.Tools.FindIndex(item =>
-                string.Equals(item.Id?.Trim(), candidate.Id, StringComparison.OrdinalIgnoreCase)
-            );
-            if (existingIndex < 0)
-            {
-                throw new InvalidOperationException(ToolErrorMessages.ToolIdNotFound(candidate.Id));
-            }
-
-            var validatedCandidate = ToolRegistryMapper.BuildToolView(candidate, _fileStore.GetBaseDirectory());
-            if (!validatedCandidate.Valid)
-            {
-                throw new InvalidOperationException(
-                    validatedCandidate.ValidationMessage ?? ToolErrorMessages.ToolConfigurationInvalid
-                );
-            }
-
-            registryFile.Tools[existingIndex] = candidate;
-            _fileStore.Save(registryFile);
-
-            _tools = registryFile.Tools
-                .Select(ToolRegistryMapper.NormalizeDefinition)
-                .ToList();
-            _lastLoadedUtc = _fileStore.GetLastWriteTimeUtc();
-
-            return ToolRegistryMapper.CloneTool(validatedCandidate);
+            SetSnapshot(_fileStore.WriteTool(candidate, update));
+            return ToolRegistryMapper.CloneTool(view);
         }
     }
 
     public int DeleteTools(IReadOnlyCollection<string> toolIds)
     {
+        var ids = toolIds.Where(id => !string.IsNullOrWhiteSpace(id))
+            .Select(id => id.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (ids.Count == 0) return 0;
+
         lock (_syncRoot)
         {
-            var normalizedIds = new HashSet<string>(
-                toolIds
-                    .Where(id => !string.IsNullOrWhiteSpace(id))
-                    .Select(id => id.Trim()),
-                StringComparer.OrdinalIgnoreCase
-            );
+            var (snapshot, count) = _fileStore.DeleteTools(ids);
+            SetSnapshot(snapshot);
+            return count;
+        }
+    }
 
-            if (normalizedIds.Count == 0)
-            {
-                return 0;
-            }
+    public void CreateBackup(string path) => _fileStore.CreateBackup(path);
 
-            var registryFile = _fileStore.Read();
-            var before = registryFile.Tools.Count;
-            registryFile.Tools = registryFile.Tools
-                .Where(item => !normalizedIds.Contains((item.Id ?? string.Empty).Trim()))
-                .ToList();
-
-            var deleted = before - registryFile.Tools.Count;
-            if (deleted <= 0)
-            {
-                return 0;
-            }
-
-            _fileStore.Save(registryFile);
-
-            _tools = registryFile.Tools
-                .Select(ToolRegistryMapper.NormalizeDefinition)
-                .ToList();
-            _lastLoadedUtc = _fileStore.GetLastWriteTimeUtc();
-
-            return deleted;
+    public void RestoreBackup(string path)
+    {
+        lock (_syncRoot)
+        {
+            SetSnapshot(_fileStore.RestoreBackup(path));
         }
     }
 
     private void Reload(bool force = false)
     {
-        var now = DateTime.UtcNow;
-
         lock (_syncRoot)
         {
-            // Check if reload is needed before acquiring expensive I/O operations
-            if (!force && (now - _lastCheckedUtc) < _options.MinReloadInterval)
-            {
-                return;
-            }
-
-            _lastCheckedUtc = now;
-
-            if (!_fileStore.Exists())
-            {
-                _tools = new List<ToolDefinition>();
-                _lastLoadedUtc = now;
-                return;
-            }
-
-            var lastWriteUtc = _fileStore.GetLastWriteTimeUtc();
-            if (!force && lastWriteUtc <= _lastLoadedUtc)
-            {
-                return;
-            }
-
-            var parsed = _fileStore.Read();
-            // Replace entire list atomically to ensure thread-safe reads
-            _tools = parsed.Tools
-                .OfType<ToolDefinition>()
-                .Select(ToolRegistryMapper.NormalizeDefinition)
-                .ToList();
-
-            _lastLoadedUtc = _fileStore.GetLastWriteTimeUtc();
+            if (!force && DateTime.UtcNow - _lastCheckedUtc < _options.MinReloadInterval) return;
+            // A committed WAL transaction need not change the main file timestamp.
+            SetSnapshot(_fileStore.Read());
         }
+    }
+
+    private void SetSnapshot(ToolRegistryFile file)
+    {
+        _tools = file.Tools.Select(ToolRegistryMapper.NormalizeDefinition).ToList();
+        _lastCheckedUtc = DateTime.UtcNow;
     }
 }

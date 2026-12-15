@@ -20,6 +20,13 @@ internal sealed class AppDialogPicker(string appRoot) : IFileDialogService
         var safeDefaultPath = ResolveDialogDefaultPath(defaultPath, purpose);
         var filters = ResolveFileFilters(filter);
 
+        if (purpose == "exportPlugin")
+        {
+            var path = window.ShowSaveFile("Export plugin", safeDefaultPath, filters);
+            return string.IsNullOrWhiteSpace(path) || path.EndsWith(".toolhub", StringComparison.OrdinalIgnoreCase)
+                ? path : path + ".toolhub";
+        }
+
         var candidates = window.ShowOpenFile(
             title: title,
             defaultPath: safeDefaultPath,

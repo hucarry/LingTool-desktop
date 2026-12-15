@@ -2,6 +2,8 @@ namespace ToolHub.App.Models;
 
 public static class BridgeMessageTypes
 {
+    public const string PlatformRequest = "platformRequest";
+    public const string PlatformResult = "platformResult";
     public const string GetTools = "getTools";
     public const string AddTool = "addTool";
     public const string UpdateTool = "updateTool";

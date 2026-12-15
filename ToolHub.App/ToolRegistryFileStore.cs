@@ -13,7 +13,7 @@ namespace ToolHub.App;
 /// file is retained as an import/export compatibility mirror for older builds
 /// and diagnostics.
 /// </summary>
-internal sealed class ToolRegistryFileStore
+internal sealed partial class ToolRegistryFileStore
 {
     internal const int CurrentSchemaVersion = 1;
 
@@ -28,146 +28,109 @@ internal sealed class ToolRegistryFileStore
         JsonSerializerOptions jsonOptions,
         ILogger? logger = null)
     {
-        _toolsFilePath = toolsFilePath;
-        _databaseFilePath = Path.ChangeExtension(toolsFilePath, ".db");
-        _backupFilePath = $"{toolsFilePath}.bak";
+        _toolsFilePath = Path.GetFullPath(toolsFilePath);
+        _databaseFilePath = Path.ChangeExtension(_toolsFilePath, ".db");
+        if (string.Equals(_databaseFilePath, _toolsFilePath, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("The JSON mirror and database must have distinct paths.", nameof(toolsFilePath));
+        _backupFilePath = $"{_toolsFilePath}.bak";
         _jsonOptions = jsonOptions;
         _logger = logger ?? NullLogger.Instance;
     }
 
-    internal void EnsureExists()
-    {
-        var baseDirectory = Path.GetDirectoryName(_toolsFilePath) ?? Directory.GetCurrentDirectory();
-        Directory.CreateDirectory(baseDirectory);
+    internal string GetBaseDirectory() => Path.GetDirectoryName(_toolsFilePath)!;
+    internal string DatabaseFilePath => _databaseFilePath;
 
-        if (File.Exists(_databaseFilePath))
-        {
-            InitializeDatabase();
-            return;
-        }
-
-        ToolRegistryFile initial;
-        if (File.Exists(_toolsFilePath))
-        {
-            try
-            {
-                initial = Deserialize(_toolsFilePath);
-                ApplyMigrations(initial);
-                File.Copy(_toolsFilePath, _backupFilePath, overwrite: true);
-            }
-            catch (Exception ex) when (ex is JsonException or IOException)
-            {
-                if (!File.Exists(_backupFilePath))
-                {
-                    throw new InvalidDataException(
-                        $"Tool registry is unreadable and no backup is available: {_toolsFilePath}", ex);
-                }
-
-                initial = Deserialize(_backupFilePath);
-                ApplyMigrations(initial);
-            }
-        }
-        else
-        {
-            var exampleFilePath = Path.Combine(baseDirectory, "tools.example.json");
-            initial = File.Exists(exampleFilePath)
-                ? Deserialize(exampleFilePath)
-                : new ToolRegistryFile();
-        }
-
-        InitializeDatabase();
-        Save(initial, createBackup: false);
-    }
-
-    internal ToolRegistryFile Read()
-    {
-        EnsureExists();
-        var file = ReadDatabase();
-        RepairJsonMirrorIfNeeded(file);
-        return file;
-    }
+    internal void EnsureExists() => Read();
+    internal ToolRegistryFile Read() => Execute(null);
 
     internal void Save(ToolRegistryFile file)
     {
-        Save(file, createBackup: true);
+        ApplyMigrations(file);
+        Replace(file);
     }
 
-    private void Save(ToolRegistryFile file, bool createBackup)
+    private ToolRegistryFile Replace(ToolRegistryFile file) => Execute((transaction, current) =>
     {
-        file.SchemaVersion = CurrentSchemaVersion;
-        file.Tools ??= [];
-        InitializeDatabase();
-
-        using var connection = OpenConnection();
-        using var transaction = connection.BeginTransaction();
-        using (var clear = connection.CreateCommand())
+        var desired = file.Tools.ToDictionary(tool => tool.Id?.Trim() ?? "", StringComparer.OrdinalIgnoreCase);
+        // rowid defines display order. Keep the longest desired prefix already in order.
+        var retained = 0;
+        foreach (var previous in current.Tools)
         {
-            clear.Transaction = transaction;
-            clear.CommandText = "DELETE FROM tools;";
-            clear.ExecuteNonQuery();
+            var id = previous.Id.Trim();
+            if (retained < file.Tools.Count && desired.TryGetValue(id, out var next)
+                && ReferenceEquals(next, file.Tools[retained]))
+            {
+                if (SerializeValue(previous) != SerializeValue(next)) Persist(transaction, next, previous.Id);
+                retained++;
+            }
+            else Delete(transaction, previous.Id);
         }
+        foreach (var tool in file.Tools.Skip(retained)) Persist(transaction, tool);
+    });
 
-        foreach (var tool in file.Tools.OfType<ToolDefinition>())
+    internal ToolRegistryFile WriteTool(ToolDefinition tool, bool update) => Execute((transaction, current) =>
+    {
+        var previous = current.Tools.SingleOrDefault(item =>
+            string.Equals(item.Id.Trim(), tool.Id, StringComparison.OrdinalIgnoreCase));
+        if (update && previous == null)
+            throw new InvalidOperationException(ToolErrorMessages.ToolIdNotFound(tool.Id));
+        if (!update && previous != null)
+            throw new InvalidOperationException(ToolErrorMessages.ToolIdAlreadyExists(tool.Id));
+        Persist(transaction, tool, previous?.Id);
+    });
+
+    internal (ToolRegistryFile, int) DeleteTools(HashSet<string> ids)
+    {
+        var count = 0;
+        var snapshot = Execute((transaction, current) =>
         {
-            using var command = connection.CreateCommand();
-            command.Transaction = transaction;
-            command.CommandText = """
-                INSERT INTO tools
-                    (id, name, type, path, runtime_path, python, cwd, args_template, args_spec, tags, description)
-                VALUES
-                    ($id, $name, $type, $path, $runtimePath, $python, $cwd, $argsTemplate, $argsSpec, $tags, $description);
-                """;
-            command.Parameters.AddWithValue("$id", tool.Id ?? string.Empty);
-            command.Parameters.AddWithValue("$name", tool.Name ?? string.Empty);
-            command.Parameters.AddWithValue("$type", tool.Type ?? string.Empty);
-            command.Parameters.AddWithValue("$path", tool.Path ?? string.Empty);
-            command.Parameters.AddWithValue("$runtimePath", (object?)tool.RuntimePath ?? DBNull.Value);
-            command.Parameters.AddWithValue("$python", (object?)tool.Python ?? DBNull.Value);
-            command.Parameters.AddWithValue("$cwd", (object?)tool.Cwd ?? DBNull.Value);
-            command.Parameters.AddWithValue("$argsTemplate", tool.ArgsTemplate ?? string.Empty);
-            command.Parameters.AddWithValue("$argsSpec", (object?)SerializeValue(tool.ArgsSpec) ?? DBNull.Value);
-            command.Parameters.AddWithValue("$tags", (object?)SerializeValue(tool.Tags) ?? DBNull.Value);
-            command.Parameters.AddWithValue("$description", (object?)tool.Description ?? DBNull.Value);
-            command.ExecuteNonQuery();
-        }
-
-        using (var metadata = connection.CreateCommand())
-        {
-            metadata.Transaction = transaction;
-            metadata.CommandText = "INSERT INTO metadata(key, value) VALUES ('schemaVersion', $version) ON CONFLICT(key) DO UPDATE SET value = excluded.value;";
-            metadata.Parameters.AddWithValue("$version", CurrentSchemaVersion.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            metadata.ExecuteNonQuery();
-        }
-
-        transaction.Commit();
-
-        // Keep the legacy file available for import by older versions and for
-        // existing diagnostics consumers. It is never read for normal queries.
-        WriteJsonMirror(file, createBackup);
+            foreach (var tool in current.Tools)
+            {
+                if (!ids.Contains(tool.Id.Trim())) continue;
+                Delete(transaction, tool.Id);
+                count++;
+            }
+        });
+        return (snapshot, count);
     }
 
-    internal string GetBaseDirectory() => Path.GetDirectoryName(_toolsFilePath) ?? Directory.GetCurrentDirectory();
-
-    internal bool Exists() => File.Exists(_databaseFilePath) || File.Exists(_toolsFilePath);
-
-    internal DateTime GetLastWriteTimeUtc()
+    private static void Delete(SqliteTransaction transaction, string id)
     {
-        var dbTime = File.Exists(_databaseFilePath) ? File.GetLastWriteTimeUtc(_databaseFilePath) : DateTime.MinValue;
-        return dbTime == DateTime.MinValue ? File.GetLastWriteTimeUtc(_toolsFilePath) : dbTime;
+        using var command = Command(transaction, "DELETE FROM tools WHERE id = $id;");
+        command.Parameters.AddWithValue("$id", id);
+        if (command.ExecuteNonQuery() != 1) throw new InvalidDataException("Tool deletion failed.");
     }
 
-    internal string DatabaseFilePath => _databaseFilePath;
-
-    private ToolRegistryFile ReadDatabase()
+    private void Persist(SqliteTransaction transaction, ToolDefinition tool, string? previousId = null)
     {
-        using var connection = OpenConnection();
-        var file = new ToolRegistryFile { SchemaVersion = ReadSchemaVersion(connection) };
-        if (file.SchemaVersion > CurrentSchemaVersion)
-        {
-            throw new InvalidDataException($"Tool registry schema version {file.SchemaVersion} is newer than supported version {CurrentSchemaVersion}.");
-        }
+        using var command = Command(transaction, previousId == null ? """
+            INSERT INTO tools (id, name, type, path, runtime_path, python, cwd, args_template, args_spec, tags, description)
+            VALUES ($id, $name, $type, $path, $runtimePath, $python, $cwd, $argsTemplate, $argsSpec, $tags, $description);
+            """ : """
+            UPDATE tools SET id=$id, name=$name, type=$type, path=$path, runtime_path=$runtimePath,
+                python=$python, cwd=$cwd, args_template=$argsTemplate, args_spec=$argsSpec, tags=$tags,
+                description=$description WHERE id=$previousId;
+            """);
+        if (previousId != null) command.Parameters.AddWithValue("$previousId", previousId);
+        command.Parameters.AddWithValue("$id", tool.Id ?? string.Empty);
+        command.Parameters.AddWithValue("$name", tool.Name ?? string.Empty);
+        command.Parameters.AddWithValue("$type", tool.Type ?? string.Empty);
+        command.Parameters.AddWithValue("$path", tool.Path ?? string.Empty);
+        command.Parameters.AddWithValue("$runtimePath", (object?)tool.RuntimePath ?? DBNull.Value);
+        command.Parameters.AddWithValue("$python", (object?)tool.Python ?? DBNull.Value);
+        command.Parameters.AddWithValue("$cwd", (object?)tool.Cwd ?? DBNull.Value);
+        command.Parameters.AddWithValue("$argsTemplate", tool.ArgsTemplate ?? string.Empty);
+        command.Parameters.AddWithValue("$argsSpec", (object?)SerializeValue(tool.ArgsSpec) ?? DBNull.Value);
+        command.Parameters.AddWithValue("$tags", (object?)SerializeValue(tool.Tags) ?? DBNull.Value);
+        command.Parameters.AddWithValue("$description", (object?)tool.Description ?? DBNull.Value);
+        if (command.ExecuteNonQuery() != 1) throw new InvalidDataException("Tool write failed.");
+    }
 
-        using var command = connection.CreateCommand();
+    private ToolRegistryFile ReadDatabase(SqliteTransaction transaction)
+    {
+        var file = new ToolRegistryFile { SchemaVersion = CurrentSchemaVersion };
+        using var command = transaction.Connection!.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = "SELECT id, name, type, path, runtime_path, python, cwd, args_template, args_spec, tags, description FROM tools ORDER BY rowid;";
         using var reader = command.ExecuteReader();
         while (reader.Read())
@@ -188,93 +151,21 @@ internal sealed class ToolRegistryFileStore
             });
         }
 
-        if (ApplyMigrations(file))
-        {
-            Save(file);
-        }
-
         return file;
     }
 
-    private void InitializeDatabase()
-    {
-        using var connection = OpenConnection();
-        using var command = connection.CreateCommand();
-        command.CommandText = """
-            PRAGMA journal_mode = WAL;
-            CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS tools (
-                id TEXT NOT NULL PRIMARY KEY COLLATE NOCASE,
-                name TEXT NOT NULL,
-                type TEXT NOT NULL,
-                path TEXT NOT NULL,
-                runtime_path TEXT NULL,
-                python TEXT NULL,
-                cwd TEXT NULL,
-                args_template TEXT NOT NULL,
-                args_spec TEXT NULL,
-                tags TEXT NULL,
-                description TEXT NULL
-            );
-            INSERT INTO metadata(key, value) VALUES ('schemaVersion', $version)
-                ON CONFLICT(key) DO NOTHING;
-            """;
-        command.Parameters.AddWithValue("$version", CurrentSchemaVersion.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        command.ExecuteNonQuery();
-    }
-
-    private SqliteConnection OpenConnection()
-    {
-        var connection = new SqliteConnection(new SqliteConnectionStringBuilder
-        {
-            DataSource = _databaseFilePath,
-            Mode = SqliteOpenMode.ReadWriteCreate,
-            Cache = SqliteCacheMode.Private,
-            Pooling = false
-        }.ToString());
-        connection.Open();
-        return connection;
-    }
-
-    private void RepairJsonMirrorIfNeeded(ToolRegistryFile file)
+    private void SyncMirror(ToolRegistryFile snapshot)
     {
         try
         {
-            if (File.Exists(_toolsFilePath))
-            {
-                _ = Deserialize(_toolsFilePath);
-                return;
-            }
+            var json = JsonSerializer.Serialize(snapshot, new JsonSerializerOptions(_jsonOptions) { WriteIndented = true });
+            if (File.Exists(_toolsFilePath) && File.ReadAllText(_toolsFilePath) == json) return;
+            AtomicFileWriter.WriteAllText(_toolsFilePath, json, new UTF8Encoding(false));
         }
-        catch (Exception ex) when (ex is JsonException or IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
         {
-            _logger.LogWarning(
-                ex,
-                "Tool registry JSON mirror is unreadable. Rebuilding it from SQLite."
-            );
+            _logger.LogWarning(ex, "SQLite committed. Will retry registry mirror on next read.");
         }
-
-        WriteJsonMirror(file, createBackup: false);
-    }
-
-    private void WriteJsonMirror(ToolRegistryFile file, bool createBackup)
-    {
-        var writeOptions = new JsonSerializerOptions(_jsonOptions) { WriteIndented = true };
-        var json = JsonSerializer.Serialize(file, writeOptions);
-        AtomicFileWriter.WriteAllText(
-            _toolsFilePath,
-            json,
-            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-            createBackup && File.Exists(_toolsFilePath) ? _backupFilePath : null
-        );
-    }
-
-    private int ReadSchemaVersion(SqliteConnection connection)
-    {
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT value FROM metadata WHERE key = 'schemaVersion' LIMIT 1;";
-        var value = command.ExecuteScalar()?.ToString();
-        return int.TryParse(value, out var version) ? version : 0;
     }
 
     private string? SerializeValue<T>(T? value) => value is null ? null : JsonSerializer.Serialize(value, _jsonOptions);
@@ -297,22 +188,19 @@ internal sealed class ToolRegistryFileStore
         return parsed;
     }
 
-    private static bool ApplyMigrations(ToolRegistryFile file)
+    private static void ApplyMigrations(ToolRegistryFile file)
     {
+        if (file.SchemaVersion < 0) throw new InvalidDataException("Invalid registry schema version.");
         if (file.SchemaVersion > CurrentSchemaVersion)
         {
             throw new InvalidDataException($"Tool registry schema version {file.SchemaVersion} is newer than supported version {CurrentSchemaVersion}.");
         }
 
-        var changed = false;
         if (file.SchemaVersion < 1)
         {
             if (ToolRegistryMapper.IsLegacyFixedPathTemplate(file)) file.Tools.Clear();
             file.SchemaVersion = 1;
-            changed = true;
         }
-
-        return changed;
     }
 }
 

@@ -1,0 +1,23 @@
+{
+  "id": "example.hello-python",
+  "name": "你好，ToolHub",
+  "version": "1.0.0",
+  "author": "ToolHub Examples",
+  "category": "示例",
+  "description": "从参数表单读取姓名并输出问候语。",
+  "icon": "icon.png",
+  "runtime": {
+    "type": "python",
+    "entry": "main.py",
+    "dependencies": "requirements.txt"
+  },
+  "argsSpec": {
+    "version": 1,
+    "fields": [
+      { "name": "name", "kind": "text", "label": "姓名", "defaultValue": "ToolHub" }
+    ],
+    "argv": [
+      { "kind": "field", "field": "name", "omitWhenEmpty": true }
+    ]
+  }
+}

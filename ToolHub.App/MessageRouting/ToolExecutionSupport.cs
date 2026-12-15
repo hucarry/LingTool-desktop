@@ -4,7 +4,7 @@ using ToolHub.App.Utils;
 
 namespace ToolHub.App;
 
-internal sealed class ToolExecutionSupport(IToolRegistry registry)
+internal sealed class ToolExecutionSupport(IToolRegistry registry, PluginEnvironmentService? environments = null)
 {
     internal bool TryResolveRunnableTool(
         MessageContext context,
@@ -90,7 +90,8 @@ internal sealed class ToolExecutionSupport(IToolRegistry registry)
         out ResolvedRunCommand resolvedCommand)
     {
         resolvedCommand = null!;
-        var runtimeOverride = Program.ResolveRuntimeOverride(rawRuntimePath, tool.Cwd);
+        var isolated = tool.Type == "python" ? environments?.ResolvePython(tool.Id) : null;
+        var runtimeOverride = isolated ?? Program.ResolveRuntimeOverride(rawRuntimePath, tool.Cwd);
 
         try
         {

@@ -13,6 +13,8 @@ internal static partial class HostRegressionTests
     {
         var expected = new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            [nameof(BridgeMessageTypes.PlatformRequest)] = "platformRequest",
+            [nameof(BridgeMessageTypes.PlatformResult)] = "platformResult",
             [nameof(BridgeMessageTypes.GetTools)] = "getTools",
             [nameof(BridgeMessageTypes.AddTool)] = "addTool",
             [nameof(BridgeMessageTypes.UpdateTool)] = "updateTool",
@@ -56,6 +58,8 @@ internal static partial class HostRegressionTests
 
         var actual = new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            [nameof(BridgeMessageTypes.PlatformRequest)] = BridgeMessageTypes.PlatformRequest,
+            [nameof(BridgeMessageTypes.PlatformResult)] = BridgeMessageTypes.PlatformResult,
             [nameof(BridgeMessageTypes.GetTools)] = BridgeMessageTypes.GetTools,
             [nameof(BridgeMessageTypes.AddTool)] = BridgeMessageTypes.AddTool,
             [nameof(BridgeMessageTypes.UpdateTool)] = BridgeMessageTypes.UpdateTool,

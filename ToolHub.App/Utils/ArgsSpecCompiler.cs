@@ -53,9 +53,23 @@ public static class ArgsSpecCompiler
         IReadOnlyDictionary<string, string?> values)
     {
         var normalized = Normalize(spec);
-        if (normalized is not null && normalized.Argv.Count > 0)
+        if (normalized is not null)
         {
-            return BuildArgumentsFromSpec(normalized, values);
+            var hidden = HiddenFields(normalized, values);
+            if (normalized.Argv.Count > 0)
+            {
+                return BuildArgumentsFromSpec(normalized, values, hidden);
+            }
+            if (hidden.Count > 0 && !string.IsNullOrWhiteSpace(fallbackTemplate))
+            {
+                var tokens = PathUtils.SplitCommandLine(fallbackTemplate).ToArray();
+                return tokens.Where((token, i) => !ReferencesHidden(token) &&
+                    !(token.StartsWith('-') && i + 1 < tokens.Length && tokens[i + 1].StartsWith('{') && ReferencesHidden(tokens[i + 1])))
+                    .Select(token => ApplyTemplateValues(token, values)).ToList();
+
+                bool ReferencesHidden(string token) => PlaceholderRegex.Matches(token)
+                    .Any(match => hidden.Contains(match.Groups["name"].Value));
+            }
         }
 
         return BuildArgumentsFromTemplate(fallbackTemplate, values);
@@ -100,6 +114,12 @@ public static class ArgsSpecCompiler
                     Label = NormalizeOptional(field.Label),
                     Description = NormalizeOptional(field.Description),
                     Kind = NormalizeKind(field.Kind),
+                    Group = NormalizeOptional(field.Group),
+                    VisibleWhen = field.VisibleWhen is { } condition ? new ArgVisibilityCondition
+                    {
+                        Field = condition.Field?.Trim() ?? string.Empty,
+                        Value = condition.Value ?? string.Empty
+                    } : null,
                     Required = field.Required,
                     DefaultValue = NormalizeOptional(field.DefaultValue),
                     Placeholder = NormalizeOptional(field.Placeholder),
@@ -196,15 +216,46 @@ public static class ArgsSpecCompiler
         return string.Join(" ", normalized.Argv.Select(RenderLegacyToken));
     }
 
+    private static HashSet<string> HiddenFields(ArgsSpecV1 spec, IReadOnlyDictionary<string, string?> values)
+    {
+        var fields = spec.Fields.ToDictionary(field => field.Name, StringComparer.OrdinalIgnoreCase);
+        var hidden = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var visible = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var field in spec.Fields)
+        {
+            var current = field;
+            var chain = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            while (!visible.Contains(current.Name) && current.VisibleWhen is { } rule)
+            {
+                if (!chain.Add(current.Name) || hidden.Contains(current.Name) ||
+                    !fields.TryGetValue(rule.Field, out var parent) ||
+                    (values.GetValueOrDefault(parent.Name) ?? parent.DefaultValue ?? (parent.Kind == "flag" ? "false" : "")) != rule.Value)
+                {
+                    hidden.UnionWith(chain);
+                    break;
+                }
+                current = parent;
+            }
+            if (!hidden.Contains(field.Name)) visible.UnionWith(chain);
+        }
+        return hidden;
+    }
+
     private static IReadOnlyList<string> BuildArgumentsFromSpec(
         ArgsSpecV1 spec,
-        IReadOnlyDictionary<string, string?> values)
+        IReadOnlyDictionary<string, string?> values,
+        HashSet<string> hidden)
     {
         var fields = spec.Fields.ToDictionary(field => field.Name, StringComparer.OrdinalIgnoreCase);
         var result = new List<string>();
 
-        foreach (var token in spec.Argv)
+        for (var i = 0; i < spec.Argv.Count; i++)
         {
+            var token = spec.Argv[i];
+            // The structured editor emits a separate option literal before its value.
+            if (token.Kind == "literal" && token.Value?.StartsWith('-') == true && i + 1 < spec.Argv.Count &&
+                spec.Argv[i + 1] is { Kind: "field", Field: { } next } && hidden.Contains(next)) continue;
+            if (token.Kind != "literal" && token.Field is { } name && hidden.Contains(name)) continue;
             switch (token.Kind)
             {
                 case "literal":

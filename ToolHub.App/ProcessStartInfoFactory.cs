@@ -63,6 +63,16 @@ internal static class ProcessStartInfoFactory
             return;
         }
 
+        // A virtual environment discovers its base standard library via pyvenv.cfg.
+        var parent = Directory.GetParent(pythonRoot)?.FullName;
+        if (parent != null && File.Exists(Path.Combine(parent, "pyvenv.cfg")))
+        {
+            startInfo.Environment.Remove("PYTHONHOME");
+            startInfo.Environment.Remove("PYTHONPATH");
+            startInfo.Environment["VIRTUAL_ENV"] = parent;
+            startInfo.Environment["PATH"] = pythonRoot + Path.PathSeparator + startInfo.Environment["PATH"];
+            return;
+        }
         startInfo.Environment["PYTHONHOME"] = pythonRoot;
 
         var tclLibrary = ResolveFirstExistingDirectory(
