@@ -4,12 +4,10 @@
 /ToolHub.App/wwwroot/
 /ToolHub.App.Tests/bin/
 /ToolHub.App.Tests/obj/
-publish/
-!scripts/
-!scripts/publish/
-!scripts/publish/*.ps1
-!scripts/publish/python/
-!scripts/publish/python/*.ps1
+/publish/
+TestResults/
+coverage/
+*.tsbuildinfo
 
 # Temporary build folders
 .tmp_build/
@@ -17,18 +15,33 @@ publish/
 .tmp_dotnet/
 ToolHub.App/.tmp_build/
 
-# Local environments
+# Local environments & Python cache
 .venv/
+__pycache__/
+*.py[cod]
 node_modules/
 dist/
 dist-ssr/
+
+# Local runtime data, logs & packages
+/.toolhub/
 tools.json
 tools.local.json
 *.bak
 tools.db
 tools.db-shm
 tools.db-wal
+*.log
+logs/
 run_error.txt
+startup-error.log
+*.toolhub
+
+# E2E & test artifacts
+/frontend/test-results/
+/frontend/playwright-report/
+/frontend/blob-report/
+/frontend/playwright/.cache/
 
 # IDE and local tooling
 .idea/
@@ -39,7 +52,5 @@ run_error.txt
 
 # OS artifacts
 .DS_Store
-
-/.toolhub/
-/frontend/test-results/
-/frontend/playwright-report/
+Thumbs.db
+Desktop.ini
