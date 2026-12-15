@@ -1,4 +1,4 @@
-# ToolHub Desktop
+# ToolHub Desktop 1.8.0
 
 本项目是一个面向 Windows 的本地工具管理平台，用于统一管理和运行 Python、Node、命令行、可执行文件与 URL 工具。桌面宿主基于 `Photino.NET`，前端基于 `Vue 3 + Vite + Pinia`，工具注册表持久化到根目录 `tools.db`。
 
@@ -32,6 +32,13 @@
 - 支持多终端、分屏终端与终端状态管理
 - 支持选择默认 Python 路径与默认 Node 路径
 - 支持查看、安装、卸载 Python 包
+
+## 从插件到工作流
+
+1. 在「插件管理 → 开发工作台」选择文本统计模板，以 `demo.stats` 为 ID 创建项目。检查源码，确认信任后调试，再打包。参见[工作台和 Python SDK](docs/features/PLUGIN_STUDIO.md)。
+2. 切到「插件仓库」，输入打包输出目录的绝对路径，加载仓库，核对版本后确认安装。也可以加载 [HTTPS 索引](docs/features/REPOSITORY.md)。
+3. 在工具页运行，参数预设按工具 ID 保存在本机。终端和工作流日志会显示 SDK 输出的结果摘要。插件可以在清单里[声明环境策略和兼容范围](docs/features/PLUGINS.md)。
+4. 在[工作流](docs/features/WORKFLOWS.md)里添加已安装的工具，设置依赖、条件和并行度。定时任务只在应用打开时执行。退出前未完成的任务可从历史记录手动恢复。
 
 ## 环境要求
 
@@ -317,10 +324,15 @@ npm run generate:bridge-types
 │  ├─ Program.cs
 │  ├─ MessageRouter.cs
 │  ├─ MessageRouting/
-│  ├─ ToolRegistry.cs
-│  ├─ ProcessManager.cs
-│  ├─ TerminalManager.cs
-│  ├─ PythonPackageManager.cs
+│  ├─ Catalog/           # 工具注册与快照
+│  ├─ Execution/         # 进程与运行记录
+│  ├─ Terminals/         # 交互终端
+│  ├─ Packages/          # Python 包管理
+│  ├─ Plugins/           # 插件生命周期与版本兼容
+│  ├─ Environments/      # 隔离环境
+│  ├─ Development/       # 开发工作台与内置模板
+│  ├─ Repositories/      # 本地和远程仓库
+│  ├─ Workflows/         # 计划、队列、执行和恢复
 │  ├─ Models/
 │  ├─ Utils/
 │  └─ wwwroot/

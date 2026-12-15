@@ -1,4 +1,4 @@
-# 工作流 / Workflows · V1.5
+# 工作流 / Workflows · V1.8
 
 在 `/workflows` 新建工作流，填写名称、默认变量，添加注册工具。点击“校验”查看执行顺序，再保存或运行。在队列中选择任务，展开步骤即可查看输出、错误、退出码、尝试次数和耗时。界面跟随应用的语言与主题设置。
 
@@ -34,8 +34,8 @@ Enter one JSON object per line in **Batch run**, using string values. Pause the 
 
 ## 执行规则 / Execution rules
 
-- 工作流包含 1–64 步，至少启用一步。ID 与变量名区分大小写，可用 1–80 个英文字母、数字、下划线或连字符。依赖优先，同等条件按页面顺序执行。循环依赖、缺失依赖和前向引用会被拒绝。
-- A workflow has 1–64 steps with at least one enabled. IDs and variable names are case-sensitive and accept 1–80 ASCII letters, digits, `_` or `-`. Dependencies run first, with editor order breaking ties. Cycles, missing dependencies and forward references are rejected.
+- 工作流包含 1–64 步，至少启用一步。ID 与变量名区分大小写，可用 1–80 个英文字母、数字、下划线或连字符。依赖优先，同等条件按页面顺序执行。参数和条件引用会自动增加依赖，允许引用后面的步骤，循环依赖和缺失依赖会被拒绝。
+- A workflow has 1–64 steps with at least one enabled. IDs and variable names are case-sensitive and accept 1–80 ASCII letters, digits, `_` or `-`. Dependencies run first, with editor order breaking ties. References create implicit edges. Cycles and missing dependencies are rejected.
 - 步骤参数支持 `${vars.key}`、`${key}`、`${steps.a.stdout}`、`${steps.a.stderr}` 和 `${steps.a.exitCode}`。可省略 `steps.`。只展开一次，去除输出末尾的换行。禁用步骤的输出为空。
 - Arguments support the references above. Expansion is single-pass. Trailing line breaks are removed from referenced output. Disabled steps produce empty values.
 - 单队列串行执行，最多容纳 100 项。批量先整批校验，每项独立保存变量。队列暂停会阻止后续步骤、重试和任务启动。暂停单个等待项时，后面的任务可以先运行。暂停执行中的任务会占用队列，直到恢复或取消。暂停不会冻结当前子进程。取消会尝试终止进程树，后续步骤跳过。
@@ -45,11 +45,30 @@ Enter one JSON object per line in **Batch run**, using string values. Pause the 
 - 仅运行注册表中有效的 `python`、`node`、`command`、`executable` 工具。执行前复核工具配置。通过工具 ID 查询 Python 隔离环境，用 `RunCommandBuilder` 和 `ProcessStartInfoFactory` 构建进程。请只使用信任的工具和参数。
 - Only valid registered tools of the four types above are supported. The engine checks their configuration again before launch, resolves isolated Python by tool ID, and uses the shared command and process builders. Use trusted tools and arguments.
 
+## 并行、条件与定时
+
+`maxParallel` 设为 1–64，默认 1。队列一次执行一个工作流，工作流内没有依赖关系的步骤可并行。对同一文件有写入操作时，请显式设置 `dependsOn`。每个步骤的 `when` 支持空字符串、`true`、`false`，或使用 `==`、`!=` 区分大小写比较字符串。条件不满足时步骤标记为 `skipped`。处理失败分支时请为上游设置 `continueOnError`。
+
+```json
+{
+  "name": "并行文本统计",
+  "maxParallel": 2,
+  "intervalMinutes": 0,
+  "steps": [
+    {"id":"first","toolId":"demo.stats","args":{"text":"第一段"}},
+    {"id":"second","toolId":"demo.stats","args":{"text":"第二段"}},
+    {"id":"done","toolId":"demo.stats","dependsOn":["first","second"],"when":"${steps.second.status} == 'succeeded'","args":{"text":"汇总"}}
+  ]
+}
+```
+
+`intervalMinutes` 为 0 时关闭调度。正整数表示每隔多少分钟提交一次，首次从保存或应用启动时计算。应用关闭期间不会运行或补跑，同一工作流尚未完成时跳过本次触发。
+
 ## 保存与限制 / Storage and limits
 
-`<root>/workflows/definitions.json` 保存定义，`history.json` 保存最近完成的 50 项。文件通过同目录临时文件替换。队列和暂停状态只保存在内存中，退出后不会自动续跑。每步仅保留最后一次尝试的输出，标准输出和错误分别保留前 16,384 个 UTF-16 代码单元，跨步骤引用也受此限制。**变量、参数及输出可能以明文保存在本机，避免填入密钥。** 清空历史不删除定义或正在排队的任务。
+`.toolhub/workflows/definitions.json` 保存定义，`history.json` 保存最近完成的 50 项。文件通过同目录临时文件替换。`queue.json` 保存检查点。重启时未完成任务标记为 `interrupted`，额外保留最多 100 条。手动恢复会核对步骤、插件版本和已记录的配置指纹，在新任务中复用成功步骤的输出。尚未写入检查点的副作用可能重复，请先核对。损坏文件隔离为 `.corrupt-*.bak`。每步仅保留最后一次尝试的输出，标准输出和错误分别保留前 16,384 个 UTF-16 代码单元，跨步骤引用也受此限制。**变量、参数及输出可能以明文保存在本机，避免填入密钥。** 清空历史不删除定义或正在排队的任务。
 
-Definitions and the last 50 completed jobs are written under `<root>/workflows/` using same-directory temporary files. Queue and pause state are in memory and do not resume after exit. Only the final attempt's output is retained per step. Each stream is capped at 16,384 UTF-16 code units, including for downstream references. **Inputs and logs may be stored in plaintext. Avoid secrets.** Clearing history preserves definitions and unfinished jobs.
+Definitions and the last 50 completed jobs are written under `<root>/workflows/` using same-directory temporary files. Queue checkpoints are persisted. Interrupted runs require manual recovery. Only the final attempt's output is retained per step. Each stream is capped at 16,384 UTF-16 code units, including for downstream references. **Inputs and logs may be stored in plaintext. Avoid secrets.** Clearing history preserves definitions and unfinished jobs.
 
 ## 平台接口 / Platform API
 
@@ -64,6 +83,7 @@ Definitions and the last 50 completed jobs are written under `<root>/workflows/`
 | `batch`, `enqueue` | `{workflowId,items:[{variables,workflowId?}]}` | Run snapshots in input order / 按输入顺序返回快照 |
 | `queue` | `{}` | `{paused,items}` / 等待及运行中的任务 |
 | `pause`, `resume`, `cancel` | `{runId}` or `{}` | Updated queue. Omit `runId` to target the whole queue / 省略 ID 操作整个队列 |
+| `recover` | `{runId}` | Resume an interrupted, cancelled or failed run / 复用成功步骤并创建新任务 |
 | `status`, `getRun`, `retry` | `{runId}` | Run detail or new retry snapshot / 详情或重试的新任务 |
 | `history`, `clearHistory` | `{workflowId?}` | Summaries including active jobs, or `{cleared}` / 含进行中的摘要，或清理结果 |
 

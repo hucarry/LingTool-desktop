@@ -11,8 +11,10 @@
 - [`architecture/SECURITY_MODEL.md`](./architecture/SECURITY_MODEL.md) — 工具执行安全边界、信任规则与后续加固方向
 
 ### 2. 核心功能与开发规范（`features/`）
-- [`features/PLUGINS.md`](./features/PLUGINS.md) — V1.2 `.toolhub` 插件包清单规范、后端接口与安全边界
-- [`features/WORKFLOWS.md`](./features/WORKFLOWS.md) — V1.5 工作流编排、变量引用、队列规则与平台 API
+- [`features/PLUGINS.md`](./features/PLUGINS.md) — V1.8 `.toolhub` 插件包清单规范、后端接口与安全边界
+- [插件开发工作台](./features/PLUGIN_STUDIO.md) — 模板、Python SDK、调试、打包和结果展示
+- [插件仓库](./features/REPOSITORY.md) — 本地目录、HTTPS 索引、校验与更新
+- [`features/WORKFLOWS.md`](./features/WORKFLOWS.md) — V1.8 工作流编排、变量引用、队列规则与平台 API
 - [`features/PYTHON_PLUGIN_BEST_PRACTICES.md`](./features/PYTHON_PLUGIN_BEST_PRACTICES.md) — Python 插件开发规范、嵌入式 Python 隔离模式突破与模块导入模板
 
 ### 3. Git 协作与提交规范（`git/`）
