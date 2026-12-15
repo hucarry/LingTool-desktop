@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
-import WorkflowSteps from '../components/workflows/WorkflowSteps.vue';
-import WorkflowQueue from '../components/workflows/WorkflowQueue.vue';
+import WorkflowStepEditor, {
+  type EditorStep,
+} from '../components/workflows/WorkflowStepEditor.vue';
+import WorkflowRunPanel from '../components/workflows/WorkflowRunPanel.vue';
 import {
   request,
   useLanguage,
@@ -11,11 +13,25 @@ import {
   type Tool,
 } from '../components/workflows/workflow';
 const { t } = useLanguage();
-const empty = (): Workflow => ({ id: '', name: '', description: '', variables: {}, steps: [] });
-const list = ref<Workflow[]>([]);
+type Definition = Workflow;
+type Draft = Omit<Workflow, 'steps'> & {
+  maxParallel: number;
+  intervalMinutes: number;
+  steps: EditorStep[];
+};
+const empty = (): Draft => ({
+  id: '',
+  name: '',
+  description: '',
+  variables: {},
+  maxParallel: 1,
+  intervalMinutes: 0,
+  steps: [],
+});
+const list = ref<Definition[]>([]);
 const tools = ref<Tool[]>([]);
 const flow = ref(empty());
-const queue = ref<InstanceType<typeof WorkflowQueue>>();
+const queue = ref<InstanceType<typeof WorkflowRunPanel>>();
 const variables = ref<[string, string][]>([]);
 const batch = ref('');
 const example = '{"key":"A"}\n{"key":"B"}';
@@ -30,8 +46,14 @@ function discard() {
   return !dirty.value || window.confirm(t('放弃未保存的更改？', 'Discard unsaved changes?'));
 }
 onBeforeRouteLeave(() => discard());
-function edit(item: Workflow, reset = true) {
-  flow.value = JSON.parse(JSON.stringify(item));
+function edit(item: Definition, reset = true) {
+  const copy: Definition = JSON.parse(JSON.stringify(item));
+  flow.value = {
+    ...copy,
+    maxParallel: copy.maxParallel ?? 1,
+    intervalMinutes: copy.intervalMinutes ?? 0,
+    steps: copy.steps.map((step) => ({ when: '', ...step })),
+  };
   variables.value = Object.entries(item.variables);
   saved.value = snapshot();
   notice.value = '';
@@ -60,6 +82,30 @@ async function perform(fn: () => Promise<void>) {
   }
 }
 function payload() {
+  const { maxParallel, intervalMinutes, steps } = flow.value;
+  if (!Number.isInteger(maxParallel) || maxParallel < 1 || maxParallel > 64)
+    throw Error(t('最大并行数应为 1–64 的整数', 'Max parallel must be an integer from 1 to 64'));
+  if (!Number.isInteger(intervalMinutes) || intervalMinutes < 0 || intervalMinutes > 2147483647)
+    throw Error(
+      t('间隔应为非负整数（分钟）', 'Interval must be a non-negative integer in minutes')
+    );
+  for (const step of steps) {
+    if (
+      !Number.isInteger(step.retries) ||
+      step.retries < 0 ||
+      step.retries > 5 ||
+      !Number.isInteger(step.timeoutSeconds) ||
+      step.timeoutSeconds < 1 ||
+      step.timeoutSeconds > 86400
+    )
+      throw Error(
+        step.id +
+          t(
+            '：检查重试次数（0–5）和超时（1–86400 秒）',
+            ': Check retries (0–5) and timeout (1–86400 s)'
+          )
+      );
+  }
   const values = Object.fromEntries(variables.value);
   if (Object.keys(values).length !== variables.value.length)
     throw Error(t('变量名重复', 'Duplicate variable name'));
@@ -94,7 +140,7 @@ async function save(mode: 'save' | 'run' | 'batch') {
   const items = mode === 'batch' ? parseBatch() : [];
   if (mode === 'batch' && (items.length < 1 || items.length > 100))
     throw Error(t('请填写 1–100 项', 'Enter 1–100 items'));
-  let item = flow.value;
+  let item: Definition = flow.value;
   if (dirty.value || !item.id || mode === 'save') {
     item = await request<Workflow>('save', { workflow: payload() });
     list.value = [item, ...list.value.filter((row) => row.id !== item.id)];
@@ -126,9 +172,46 @@ async function remove() {
   list.value = list.value.filter((f) => f.id !== flow.value.id);
   edit(list.value[0] ?? empty());
 }
+function exportTemplate(download = false) {
+  transfer.value = JSON.stringify({ ...payload(), id: '' }, null, 2);
+  if (!download) return;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([transfer.value], { type: 'application/json' }));
+  link.download = (flow.value.name || 'workflow') + '.json';
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+function readTemplate(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (file)
+    perform(async () => {
+      transfer.value = await file.text();
+    });
+}
 async function importFlow() {
+  let workflow;
+  try {
+    workflow = JSON.parse(transfer.value);
+  } catch {
+    throw Error(t('模板 JSON 格式无效', 'Invalid template JSON'));
+  }
+  if (!Array.isArray(workflow?.steps)) throw Error(t('模板缺少步骤', 'Missing template steps'));
+  if (
+    Object.entries(workflow).some(
+      ([key, value]) => key.toLowerCase() === 'intervalminutes' && Number(value) > 0
+    ) &&
+    !window.confirm(
+      t(
+        '此模板会启用定时运行，请确认工具和参数可信。继续导入？',
+        'This template enables scheduled runs. Trust its tools and arguments and continue importing?'
+      )
+    )
+  )
+    return;
   if (!discard()) return;
-  const item = await request<Workflow>('import', { workflow: JSON.parse(transfer.value) });
+  const item = await request<Workflow>('import', { workflow });
   list.value.unshift(item);
   edit(item);
 }
@@ -212,20 +295,47 @@ onMounted(() => perform(load));
               ×
             </button>
           </div>
-          <WorkflowSteps v-model="flow.steps" :tools="tools" />
+          <div class="row">
+            <label
+              >{{ t('最大并行数', 'Max parallel') }}
+              <input v-model.number="flow.maxParallel" type="number" min="1" max="64"
+            /></label>
+            <label
+              >{{ t('间隔（分钟）', 'Interval (minutes)') }}
+              <input v-model.number="flow.intervalMinutes" type="number" min="0"
+            /></label>
+            <small class="text-muted">{{
+              t('0 关闭定时，保存后生效', '0 disables scheduling. Save to apply.')
+            }}</small>
+          </div>
+          <WorkflowStepEditor :key="flow.id" v-model="flow.steps" :tools="tools" />
           <details>
-            <summary>{{ t('导入与导出', 'Import & export') }} · JSON</summary>
+            <summary>{{ t('模板导入与导出', 'Import & export templates') }} · JSON</summary>
+            <p class="text-muted">
+              {{
+                t(
+                  '模板包含变量和参数，分享前请检查敏感内容。',
+                  'Templates include variables and arguments. Review sensitive values before sharing.'
+                )
+              }}
+            </p>
+            <input
+              type="file"
+              accept=".json,application/json"
+              :aria-label="t('读取模板', 'Load template')"
+              @change="readTemplate"
+            />
             <textarea v-model="transfer" rows="6" aria-label="JSON"></textarea>
             <div class="row">
-              <button
-                @click="
-                  perform(async () => {
-                    transfer = JSON.stringify(payload(), null, 2);
-                  })
-                "
-              >
-                {{ t('生成 JSON', 'Generate JSON') }}</button
-              ><button @click="perform(importFlow)">{{ t('导入为副本', 'Import as copy') }}</button>
+              <button @click="perform(async () => exportTemplate())">
+                {{ t('生成 JSON', 'Generate JSON') }}
+              </button>
+              <button @click="perform(async () => exportTemplate(true))">
+                {{ t('下载模板', 'Download template') }}
+              </button>
+              <button :disabled="!transfer.trim()" @click="perform(importFlow)">
+                {{ t('导入为副本', 'Import as copy') }}
+              </button>
             </div>
           </details>
         </fieldset>
@@ -253,7 +363,10 @@ onMounted(() => perform(load));
               }}
             </button>
           </section>
-          <WorkflowQueue ref="queue" />
+          <WorkflowRunPanel
+            ref="queue"
+            :scheduled="list.some((item) => (item.intervalMinutes ?? 0) > 0)"
+          />
         </div>
       </div>
     </div>

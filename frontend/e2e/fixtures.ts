@@ -81,6 +81,13 @@ export async function installMockBridge(
         switch (operation) {
           case 'dialog.open':
             return packagePath;
+          case 'studio.list':
+            return {
+              projects: [],
+              examples: [{ id: 'hello', name: '问候语', english: 'Greeting', sample: 'ToolHub' }],
+            };
+          case 'repository.list':
+            return { source: '', hubVersion: '1.8.0', items: [], warnings: [] };
           case 'plugins.list':
             return installed ? [plugin] : [];
           case 'plugins.inspect':

@@ -10,7 +10,16 @@ export interface PluginInfo {
   canRollback?: boolean;
   root: string;
   icon?: string;
-  runtime?: { type: string; entry: string; dependencies?: unknown };
+  minHubVersion?: string;
+  maxHubVersion?: string;
+  compatible?: boolean;
+  runtime?: {
+    environment?: string;
+    pythonPath?: string;
+    type: string;
+    entry: string;
+    dependencies?: unknown;
+  };
 }
 </script>
 <script setup lang="ts">
@@ -29,6 +38,15 @@ const rows = computed(() => {
     [text('目录', 'Directory'), p.root],
     [text('运行时', 'Runtime'), p.runtime?.type],
     [text('入口', 'Entry'), p.runtime?.entry],
+    ...(p.runtime?.type === 'python'
+      ? [
+          [text('环境策略', 'Environment'), p.runtime.environment ?? 'auto'],
+          ...(p.runtime.pythonPath ? [[text('解释器', 'Interpreter'), p.runtime.pythonPath]] : []),
+        ]
+      : []),
+    ...(p.minHubVersion || p.maxHubVersion
+      ? [['ToolHub', `${p.minHubVersion ?? '*'} – ${p.maxHubVersion ?? '*'}`]]
+      : []),
     [
       text('依赖', 'Dependencies'),
       typeof deps === 'string' ? deps : deps ? JSON.stringify(deps, null, 2) : '',
@@ -39,6 +57,9 @@ const rows = computed(() => {
 <template>
   <h3 class="break-all text-lg font-semibold">{{ plugin.name }} · {{ plugin.version }}</h3>
   <p class="mb-4 break-words text-muted">{{ plugin.description }}</p>
+  <p v-if="plugin.compatible === false" role="alert" class="mb-3 text-danger">
+    {{ text('与当前 ToolHub 版本不兼容', 'Incompatible with this ToolHub version') }}
+  </p>
   <dl class="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2">
     <template v-for="[label, value] in rows" :key="label"
       ><dt class="text-muted">{{ label }}</dt>

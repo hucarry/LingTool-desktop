@@ -32,6 +32,19 @@ async function install(page: Page) {
 }
 
 test.describe('ToolHub platform', () => {
+  test('preserves a studio draft while browsing the repository', async ({ page, bridge }) => {
+    await navigate(page, 'Plugins');
+    const tab = (name: string) => page.getByRole('button', { name, exact: true }).click();
+    await tab('Studio');
+    await page.getByRole('button', { name: /Greeting/ }).click();
+    await page.getByPlaceholder('demo.hello').fill('demo.draft');
+    await tab('Repository');
+    await expect(page.getByRole('button', { name: 'Load repository' })).toBeDisabled();
+    await tab('Studio');
+    await expect(page.getByPlaceholder('demo.hello')).toHaveValue('demo.draft');
+    expect(await inputs(bridge, 'studio', 'list')).toHaveLength(1);
+    expect(await inputs(bridge, 'repository', 'list')).toHaveLength(1);
+  });
   test('cancelling package review leaves the catalog unchanged', async ({ page, bridge }) => {
     const dialog = await review(page);
     await dialog.getByRole('button', { name: 'Cancel' }).click();

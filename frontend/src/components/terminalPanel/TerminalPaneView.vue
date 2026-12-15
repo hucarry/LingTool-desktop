@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PluginResultPanel from '../plugins/PluginResultPanel.vue';
 import { defineAsyncComponent } from 'vue';
 
 const TerminalViewport = defineAsyncComponent(() => import('../TerminalViewport.vue'));
@@ -48,6 +49,7 @@ const emit = defineEmits<{
       </div>
     </header>
 
+    <PluginResultPanel :key="terminalId" :chunks="outputs" />
     <div class="pane-body">
       <TerminalViewport
         v-if="visible && terminalId"

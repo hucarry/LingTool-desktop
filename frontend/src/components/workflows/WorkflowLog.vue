@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PluginResultPanel from '../plugins/PluginResultPanel.vue';
 import { useLanguage, type Run } from './workflow';
 defineProps<{ run: Run }>();
 const { t, status } = useLanguage();
@@ -28,6 +29,7 @@ const { t, status } = useLanguage();
         <span v-if="step.exitCode != null">· {{ t('退出码', 'Exit') }} {{ step.exitCode }}</span>
       </summary>
       <p v-if="step.error" class="text-danger">{{ step.error }}</p>
+      <PluginResultPanel v-if="step.stdout" :chunks="[step.stdout]" />
       <pre v-if="step.stdout">stdout&#10;{{ step.stdout }}</pre>
       <pre v-if="step.stderr" class="text-warning">stderr&#10;{{ step.stderr }}</pre>
       <p v-if="step.truncated">{{ t('输出已截断', 'Output truncated') }}</p>

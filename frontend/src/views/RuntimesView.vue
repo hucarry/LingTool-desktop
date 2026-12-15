@@ -9,7 +9,8 @@ import { platform } from '../services/platform';
 const text = useText();
 const route = useRoute();
 const router = useRouter();
-const plugins = ref<Plugin[]>([]);
+type RuntimePlugin = Plugin & { runtime: { environment?: string; pythonPath?: string } };
+const plugins = ref<RuntimePlugin[]>([]);
 const loading = ref(true);
 const error = ref('');
 const selected = computed(() =>
@@ -21,7 +22,7 @@ async function refresh() {
   loading.value = true;
   error.value = '';
   try {
-    plugins.value = await platform<Plugin[]>('plugins', 'list');
+    plugins.value = await platform<RuntimePlugin[]>('plugins', 'list');
   } catch (e) {
     error.value = String(e);
   } finally {
@@ -73,6 +74,10 @@ onMounted(refresh);
           </h2>
           <code>{{ selected.runtime?.type }} · {{ selected.runtime?.entry }}</code>
           <p class="text-muted">{{ selected.root }}</p>
+          <p v-if="selected.runtime?.type?.toLowerCase() === 'python'">
+            {{ text('运行策略', 'Run policy') }} · {{ selected.runtime.environment || 'auto' }}
+            <code v-if="selected.runtime.pythonPath"> · {{ selected.runtime.pythonPath }}</code>
+          </p>
         </article>
         <PythonEnvironment
           v-if="selected.runtime?.type?.toLowerCase() === 'python'"

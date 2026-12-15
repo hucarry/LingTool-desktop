@@ -116,4 +116,35 @@ describe('plugin environments', () => {
     expect(wrapper.get('fieldset button').attributes('disabled')).toBeDefined();
     wrapper.unmount();
   });
+  it('confirms before repairing a stale environment with the selected base interpreter', async () => {
+    const { wrapper } = await render('python', {
+      ...idle,
+      exists: true,
+      ready: true,
+      changed: true,
+      issue: 'changed',
+      canRepair: true,
+    });
+    expect(wrapper.get('[role=alert]').text()).toContain('before running');
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+    const repair = wrapper.get('fieldset button');
+    expect(repair.text()).toBe('Repair environment');
+    await repair.trigger('click');
+    expect(platform).not.toHaveBeenCalledWith('runtimes', 'repair', expect.anything());
+    await repair.trigger('click');
+    await flushPromises();
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(platform).toHaveBeenCalledWith(
+      'runtimes',
+      'repair',
+      expect.objectContaining({ id: 'python', python: 'C:/python.exe' })
+    );
+    wrapper.unmount();
+  });
+  it('directs users to fix custom paths instead of offering a venv repair', async () => {
+    const { wrapper } = await render('python', { ...idle, issue: 'custom', canRepair: false });
+    expect(wrapper.get('[role=alert]').text()).toContain('runtime.pythonPath');
+    expect(wrapper.text()).not.toContain('Repair environment');
+    wrapper.unmount();
+  });
 });

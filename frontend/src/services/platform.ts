@@ -1,7 +1,12 @@
 import { bridge } from './bridge';
 
 // Subscribe before sending: Photino and the browser test transport may reply synchronously.
-export function platform<T>(domain: string, action: string, input: object = {}): Promise<T> {
+export function platform<T>(
+  domain:
+    'studio' | 'repository' | 'ai' | 'dialog' | 'catalog' | 'plugins' | 'workflows' | 'runtimes',
+  action: string,
+  input: object = {}
+): Promise<T> {
   const requestId = crypto.randomUUID();
   return new Promise<T>((resolve, reject) => {
     const stop = bridge.onMessage((message) => {

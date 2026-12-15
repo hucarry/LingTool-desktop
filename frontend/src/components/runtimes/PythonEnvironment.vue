@@ -7,7 +7,31 @@ import { type Plugin, type Status, useText } from './runtime';
 
 const props = defineProps<{ plugin: Plugin }>();
 const text = useText();
-const status = ref<Status>();
+type EnvironmentStatus = Status & { issue?: string; canRepair?: boolean };
+const status = ref<EnvironmentStatus>();
+const issues = computed<Record<string, string>>(() => ({
+  required: text('运行前需要创建独立环境。', 'Create an isolated environment before running.'),
+  broken: text(
+    '独立解释器不可用，运行已暂停。请选择可用的基础解释器并修复环境。',
+    'The isolated interpreter is unavailable. Select a working base interpreter and repair the environment before running.'
+  ),
+  changed: text(
+    '依赖声明已变化，请在运行前修复环境。',
+    'Dependencies changed. Repair the environment before running.'
+  ),
+  missing: text(
+    '请先恢复插件的依赖文件，再刷新检查。',
+    'Restore the requirements file and refresh before running.'
+  ),
+  custom: text(
+    '自定义解释器不可用。请检查插件的 runtime.pythonPath 是否为有效的 Python 绝对路径。',
+    'Set runtime.pythonPath to the absolute path of a working Python interpreter.'
+  ),
+  policy: text(
+    '请检查插件的 runtime.environment 设置。',
+    'Check the plugin’s runtime.environment setting.'
+  ),
+}));
 const interpreters = ref<string[]>([]);
 const python = ref('');
 const packages = ref<{ name: string; version: string }[]>([]);
@@ -21,6 +45,7 @@ const running = computed(() => status.value?.state === 'running');
 const error = ref('');
 const labels = computed<Record<string, string>>(() => ({
   create: text('创建环境', 'Create environment'),
+  repair: text('修复环境', 'Repair environment'),
   rebuild: text('重建环境', 'Rebuild'),
   delete: text('删除环境', 'Delete environment'),
   install: text('安装依赖', 'Install dependencies'),
@@ -51,7 +76,8 @@ onMounted(async () => {
 async function request(action = 'status', pkg = '') {
   if (busy.value || disposed) return;
   if (
-    ['delete', 'rebuild', 'uninstall'].includes(action) &&
+    (['delete', 'rebuild', 'uninstall'].includes(action) ||
+      (action === 'repair' && status.value?.exists)) &&
     !window.confirm(
       `${props.plugin.name} · ${labels.value[action]} ${pkg}\n${text('此操作将移除已安装的包，是否继续？', 'This will remove installed packages. Continue?')}`
     )
@@ -62,7 +88,7 @@ async function request(action = 'status', pkg = '') {
   error.value = '';
   const id = props.plugin.id;
   try {
-    const result = await platform<Status>('runtimes', action, {
+    const result = await platform<EnvironmentStatus>('runtimes', action, {
       id,
       python: python.value,
       package: pkg,
@@ -136,8 +162,19 @@ async function request(action = 'status', pkg = '') {
           )
         }}
       </p>
+      <p v-if="status.issue && !running" role="alert" class="text-warning">
+        {{ issues[status.issue] }}
+      </p>
       <fieldset :disabled="busy || running" class="flex flex-wrap gap-2">
         <UiButton
+          v-if="status.canRepair"
+          variant="primary"
+          :disabled="status.missing || !python.trim()"
+          @click="request('repair')"
+          >{{ labels.repair }}</UiButton
+        >
+        <UiButton
+          v-else
           variant="primary"
           :disabled="status.missing || !python.trim()"
           @click="request(status.exists ? 'rebuild' : 'create')"

@@ -12,6 +12,7 @@ export interface Step {
   toolId: string;
   name: string;
   args: Record<string, string>;
+  when?: string;
   dependsOn: string[];
   timeoutSeconds: number;
   retries: number;
@@ -23,6 +24,8 @@ export interface Workflow {
   name: string;
   description: string;
   variables: Record<string, string>;
+  maxParallel?: number;
+  intervalMinutes?: number;
   steps: Step[];
 }
 export interface Summary {
@@ -44,6 +47,7 @@ export interface Run extends Summary {
     status: string;
     attempts: number;
     exitCode: number | null;
+    pluginVersion?: string | null;
     stdout: string;
     stderr: string;
     truncated: boolean;
@@ -59,6 +63,7 @@ export function useLanguage() {
   const t = (zh: string, en: string) => (settings.locale === 'zh-CN' ? zh : en);
   function status(value: string) {
     const labels: Record<string, string> = {
+      interrupted: t('已中断', 'Interrupted'),
       queued: t('排队中', 'Queued'),
       paused: t('已暂停', 'Paused'),
       pending: t('等待', 'Pending'),
