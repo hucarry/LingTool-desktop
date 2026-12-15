@@ -19,29 +19,9 @@ public sealed partial class WorkflowService : IDisposable
         directory = Path.Combine(Path.GetFullPath(root), "workflows");
         this.registry = registry;
         runner = new(registry, resolvePython);
-        definitions = Read<WorkflowDefinition>("definitions.json");
-        history = Read<WorkflowRun>("history.json");
-    }
-
-    private List<T> Read<T>(string file)
-    {
-        var path = Path.Combine(directory, file);
-        if (!File.Exists(path)) return [];
-        using var stream = File.OpenRead(path);
-        return JsonSerializer.Deserialize<List<T>>(stream, Json) ?? throw new InvalidDataException(file);
-    }
-
-    private void Write<T>(string file, List<T> data)
-    {
-        Directory.CreateDirectory(directory);
-        var path = Path.Combine(directory, file);
-        var temp = path + "." + Guid.NewGuid().ToString("N");
-        try
-        {
-            using (var stream = File.Create(temp)) JsonSerializer.Serialize(stream, data, Json);
-            File.Move(temp, path, true);
-        }
-        finally { File.Delete(temp); }
+        definitions = Read<WorkflowDefinition>("definitions.json", ValidDefinitions);
+        history = LoadHistory();
+        RefreshSchedules();
     }
 
     private static string? Field(JsonElement input, string key) =>
@@ -102,6 +82,14 @@ public sealed partial class WorkflowService : IDisposable
                         return Override(definition, item);
                     }).ToArray(), token);
                     break;
+                case "recover":
+                    var interrupted = Status();
+                    if (interrupted.Status is not ("interrupted" or "failed" or "cancelled"))
+                        throw new InvalidOperationException("任务不可恢复 / Run cannot be recovered");
+                    var original = definitions.FirstOrDefault(d => d.Id == interrupted.WorkflowId)
+                        ?? throw new KeyNotFoundException("找不到工作流 / Workflow not found");
+                    result = Enqueue([original with { Variables = interrupted.Variables }], token, interrupted)[0];
+                    break;
                 case "retry":
                     var previous = Status();
                     if (previous.Status != "failed") throw new InvalidOperationException("只能重试失败任务 / Only failed jobs can be retried");
@@ -122,7 +110,7 @@ public sealed partial class WorkflowService : IDisposable
                 case "status": case "getRun": result = Status(); break;
                 case "clearHistory":
                     var keep = history.Where(r => r.FinishedAt is null || id != null && r.WorkflowId != id).ToList();
-                    Write("history.json", keep.Where(r => r.FinishedAt is not null).ToList());
+                    SaveHistory(keep);
                     history = keep;
                     result = new { cleared = true };
                     break;
@@ -136,5 +124,6 @@ public sealed partial class WorkflowService : IDisposable
     {
         Write("definitions.json", next);
         definitions = next;
+        RefreshSchedules();
     }
 }

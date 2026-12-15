@@ -90,12 +90,22 @@ internal sealed class ToolExecutionSupport(IToolRegistry registry, PluginEnviron
         out ResolvedRunCommand resolvedCommand)
     {
         resolvedCommand = null!;
-        var isolated = tool.Type == "python" ? environments?.ResolvePython(tool.Id) : null;
+        string? isolated;
+        try
+        {
+            isolated = tool.Type.Equals("python", StringComparison.OrdinalIgnoreCase)
+                ? environments?.ResolveForRun(tool.Id) : null;
+        }
+        catch (InvalidOperationException ex)
+        {
+            context.SendMessage(new ErrorMessage(ex.Message));
+            return false;
+        }
         var runtimeOverride = isolated ?? Program.ResolveRuntimeOverride(rawRuntimePath, tool.Cwd);
 
         try
         {
-            resolvedCommand = RunCommandBuilder.Build(tool, args, runtimeOverride);
+            resolvedCommand = RunCommandBuilder.Build(tool, args, runtimeOverride, requireRuntime: isolated != null);
             return true;
         }
         catch (InvalidOperationException ex) when (string.Equals(ex.Message, RuntimeErrorMessages.NoUsablePythonInterpreter, StringComparison.Ordinal))

@@ -109,6 +109,9 @@ internal static class AppBootstrap
 
             logger.LogInformation("Main window created. Loading frontend.");
 
+            // Start opted-in workflow schedules even if the workflow view is never opened.
+            try { _ = serviceProvider.GetRequiredService<WorkflowService>(); }
+            catch (Exception ex) { logger.LogError(ex, "Workflow schedules could not be started"); }
             window.Load(indexPath);
             AppWindowFactory.TryApplyWindowIcon(window);
             window.WaitForClose();

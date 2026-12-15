@@ -8,7 +8,8 @@ public static class RunCommandBuilder
     public static ResolvedRunCommand Build(
         RunnableTool tool,
         IReadOnlyDictionary<string, string?> args,
-        string? runtimeOverride
+        string? runtimeOverride,
+        bool requireRuntime = false
     )
     {
         var resolvedArgs = ArgsSpecCompiler.BuildArguments(tool.ArgsSpec, tool.ArgsTemplate, args);
@@ -17,7 +18,9 @@ public static class RunCommandBuilder
 
         if (string.Equals(tool.Type, "python", StringComparison.OrdinalIgnoreCase))
         {
-            var interpreter = PythonInterpreterProbe.ResolvePreferred(runtimeOverride, tool.RuntimePath);
+            var interpreter = requireRuntime
+                ? (PythonInterpreterProbe.IsUsable(runtimeOverride) ? runtimeOverride : null)
+                : PythonInterpreterProbe.ResolvePreferred(runtimeOverride, tool.RuntimePath);
             if (string.IsNullOrWhiteSpace(interpreter))
             {
                 throw new InvalidOperationException(RuntimeErrorMessages.NoUsablePythonInterpreter);

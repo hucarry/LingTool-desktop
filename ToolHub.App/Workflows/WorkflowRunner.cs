@@ -7,6 +7,7 @@ namespace ToolHub.App;
 internal sealed record StepResult(string Id, string ToolId, string Name)
 {
     public string Status { get; init; } = "pending";
+    public string? PluginVersion { get; init; }
     public int Attempts { get; init; }
     public int? ExitCode { get; init; }
     public string Stdout { get; init; } = "";
@@ -28,62 +29,124 @@ internal sealed record WorkflowRun(string RunId, string WorkflowId, string Name,
 internal sealed class WorkflowRunner(IToolRegistry registry, Func<string, string?> resolvePython)
 {
     public async Task<WorkflowRun> ExecuteAsync(WorkflowRun run, List<PlannedStep> plan,
-        Dictionary<string, string> variables, Func<WorkflowRun, Task> checkpoint, CancellationToken token)
+        Dictionary<string, string> variables, Func<WorkflowRun, Task> checkpoint, CancellationToken token,
+        int maxParallel = 1)
     {
-        var results = new Dictionary<string, StepResult>();
-        var steps = run.Steps.ToArray();
+        if (maxParallel is < 1 or > 64) throw new ArgumentOutOfRangeException(nameof(maxParallel));
+        var saved = run.Steps.ToDictionary(s => s.Id);
+        var steps = plan.Select(p =>
+        {
+            if (saved.TryGetValue(p.Step.Id, out var prior) && prior.Status == "succeeded" &&
+                prior.ToolId == p.Step.ToolId && prior.PluginVersion == p.PluginVersion) return prior;
+            return new StepResult(p.Step.Id, p.Step.ToolId, p.Step.Name) { PluginVersion = p.PluginVersion };
+        }).ToArray();
+        run = run with { Status = "running", FinishedAt = null, Error = null, Variables = variables };
+        var results = steps.Where(s => s.Status == "succeeded").ToDictionary(s => s.Id);
+        var pending = Enumerable.Range(0, plan.Count).Where(i => !results.ContainsKey(steps[i].Id)).ToList();
+        var active = new Dictionary<int, Task<StepResult>>();
         var failed = false;
         var stop = false;
-        for (var i = 0; i < plan.Count; i++)
+        string? error = null;
+
+        // Only the scheduler publishes snapshots or changes dependency state. Workers
+        // consume arguments synchronously before the process starts and return a value.
+        async Task PublishAsync()
         {
-            var (step, tool) = plan[i];
-            var initial = steps[i];
-            if (tool is null || stop || token.IsCancellationRequested)
+            if (token.IsCancellationRequested || error != null) return;
+            try { await checkpoint(run with { Steps = steps.ToArray() }); }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+            catch (Exception ex)
             {
-                steps[i] = initial with { Status = "skipped" };
+                error = "Checkpoint failed: " + ex.Message;
+                failed = stop = true;
             }
-            else
+        }
+
+        while (results.Count < plan.Count)
+        {
+            var i = pending.FirstOrDefault(index => plan[index].Step.DependsOn.All(results.ContainsKey), -1);
+            if (i < 0 || active.Count >= maxParallel || active.Values.Any(t => t.IsCompleted) ||
+                (active.Count > 0 && (stop || token.IsCancellationRequested)))
             {
-                var watch = new Stopwatch();
-                for (var attempt = 1; attempt <= step.Retries + 1; attempt++)
+                if (active.Count == 0) throw new InvalidOperationException("Unresolved workflow dependencies");
+                var finished = await Task.WhenAny(active.Values);
+                var index = active.First(pair => pair.Value == finished).Key;
+                active.Remove(index);
+                var result = steps[index] = await finished;
+                var step = plan[index].Step;
+                if (result.Status != "succeeded" && result.Attempts <= step.Retries && !stop && !token.IsCancellationRequested)
                 {
-                    steps[i] = initial with { Status = "running", Attempts = attempt };
-                    try
-                    {
-                        await checkpoint(run with { Steps = steps.ToArray() });
-                        watch.Start();
-                        token.ThrowIfCancellationRequested();
-                        // A queued plugin can be disabled or replaced before execution.
-                        var registered = WorkflowPlan.Resolve(registry, step);
-                        if (registered.Path != tool.Path || registered.Type != tool.Type || registered.Cwd != tool.Cwd ||
-                            registered.RuntimePath != tool.RuntimePath || registered.ArgsTemplate != tool.ArgsTemplate ||
-                            System.Text.Json.JsonSerializer.Serialize(registered.ArgsSpec) != System.Text.Json.JsonSerializer.Serialize(tool.ArgsSpec))
-                            throw new InvalidOperationException($"工具配置已更改，请重新运行 / Tool changed, submit again: {step.ToolId}");
-                        var args = step.Args.ToDictionary(p => p.Key,
-                            p => (string?)WorkflowPlan.Expand(p.Value, variables, results), StringComparer.OrdinalIgnoreCase);
-                        var runtime = tool.Type.Equals("python", StringComparison.OrdinalIgnoreCase)
-                            ? resolvePython(tool.Id) : null;
-                        var command = RunCommandBuilder.Build(tool, args, runtime);
-                        steps[i] = await LaunchAsync(steps[i], command, step.TimeoutSeconds, token);
-                    }
-                    catch (Exception ex)
-                    {
-                        steps[i] = steps[i] with { Status = token.IsCancellationRequested ? "cancelled" : "failed", Error = ex.Message };
-                    }
-                    watch.Stop();
-                    if (steps[i].Status == "succeeded" || token.IsCancellationRequested) break;
+                    await PublishAsync();
+                    pending.Insert(0, index);
+                    continue;
                 }
-                steps[i] = steps[i] with { DurationMs = watch.ElapsedMilliseconds };
-                if (steps[i].Status != "succeeded")
+                if (result.Status != "succeeded")
                 {
                     failed = true;
-                    stop = !step.ContinueOnError;
+                    stop |= !step.ContinueOnError;
                 }
+                results.Add(step.Id, result);
+                await PublishAsync();
+                continue;
             }
-            results.Add(step.Id, steps[i]);
+
+            var planned = plan[i];
+            var current = steps[i];
+            if (stop || token.IsCancellationRequested || planned.Tool == null ||
+                !WorkflowPlan.ShouldRun(planned.Step.When, variables, results))
+            {
+                // A stopped retry retains the last real failure and its diagnostics.
+                if (current.Attempts == 0) steps[i] = current with { Status = "skipped" };
+                pending.Remove(i);
+                results.Add(current.Id, steps[i]);
+                await PublishAsync();
+                continue;
+            }
+            steps[i] = new StepResult(current.Id, current.ToolId, current.Name)
+            {
+                Status = "running", Attempts = current.Attempts + 1,
+                PluginVersion = planned.PluginVersion, DurationMs = current.DurationMs
+            };
+            await PublishAsync();
+            if (stop || token.IsCancellationRequested)
+            {
+                steps[i] = current;
+                continue;
+            }
+            pending.Remove(i);
+            active.Add(i, AttemptAsync(planned, steps[i], variables, results, token));
         }
-        return run with { Steps = steps, FinishedAt = DateTimeOffset.UtcNow,
+        return run with { Steps = steps, FinishedAt = DateTimeOffset.UtcNow, Error = error,
             Status = token.IsCancellationRequested ? "cancelled" : failed ? "failed" : "succeeded" };
+    }
+
+    private async Task<StepResult> AttemptAsync(PlannedStep planned, StepResult result,
+        Dictionary<string, string> variables, IReadOnlyDictionary<string, StepResult> results, CancellationToken token)
+    {
+        var watch = Stopwatch.StartNew();
+        var (step, tool, version) = planned;
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            var resolved = WorkflowPlan.Resolve(registry, step);
+            var registered = resolved.Tool!;
+            if (resolved.PluginVersion != version)
+                throw new InvalidOperationException($"Plugin version changed: {step.ToolId} ({version} → {resolved.PluginVersion})");
+            if (tool == null || registered.Path != tool.Path || registered.Type != tool.Type || registered.Cwd != tool.Cwd ||
+                registered.RuntimePath != tool.RuntimePath || registered.ArgsTemplate != tool.ArgsTemplate ||
+                System.Text.Json.JsonSerializer.Serialize(registered.ArgsSpec) != System.Text.Json.JsonSerializer.Serialize(tool.ArgsSpec))
+                throw new InvalidOperationException($"工具配置已更改，请重新运行 / Tool changed, submit again: {step.ToolId}");
+            var args = step.Args.ToDictionary(p => p.Key,
+                p => (string?)WorkflowPlan.Expand(p.Value, variables, results), StringComparer.OrdinalIgnoreCase);
+            var runtime = tool.Type.Equals("python", StringComparison.OrdinalIgnoreCase) ? resolvePython(tool.Id) : null;
+            var command = RunCommandBuilder.Build(tool, args, runtime, requireRuntime: runtime != null);
+            result = await LaunchAsync(result, command, step.TimeoutSeconds, token);
+        }
+        catch (Exception ex)
+        {
+            result = result with { Status = token.IsCancellationRequested ? "cancelled" : "failed", Error = ex.Message };
+        }
+        return result with { DurationMs = result.DurationMs + watch.ElapsedMilliseconds };
     }
 
     private static async Task<StepResult> LaunchAsync(StepResult result, ResolvedRunCommand command,

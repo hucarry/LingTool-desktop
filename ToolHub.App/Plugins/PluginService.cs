@@ -16,6 +16,27 @@ public sealed class PluginService(string root, IToolRegistry registry, JsonSeria
     private string Previous(string id) => Path.Combine(Home(id), "previous");
     private string Temporary() => Path.Combine(_store, $".tmp-{Guid.NewGuid():N}");
 
+    // A damaged installation must never be mistaken for an ordinary Python tool.
+    internal string? GetRuntimeRoot(string id)
+    {
+        lock (_gate)
+        {
+            try { PluginPackage.Id(id); }
+            catch (InvalidDataException) { return null; }
+            if (!Directory.Exists(Home(id))) return null;
+            try
+            {
+                var manifest = Installed(id) ?? throw new InvalidDataException("当前插件版本不存在。");
+                HubCompatibility.Require(manifest);
+                return Current(id);
+            }
+            catch (Exception e) when (e is InvalidDataException or IOException or JsonException or UnauthorizedAccessException)
+            {
+                throw new InvalidOperationException($"插件 {id} 文件不完整，请修复插件。{e.Message}", e);
+            }
+        }
+    }
+
     public string? GetRoot(string id)
     {
         lock (_gate)
@@ -59,7 +80,10 @@ public sealed class PluginService(string root, IToolRegistry registry, JsonSeria
     {
         id = m.Id, name = m.Name, version = m.Version, author = m.Author ?? "", category = m.Category ?? "",
         description = m.Description ?? "", icon = m.Icon, enabled, root = Current(m.Id),
-        runtime = new { type = m.Runtime.Type, entry = m.Runtime.Entry, dependencies = m.Runtime.Dependencies ?? "" },
+        runtime = new { type = m.Runtime.Type, entry = m.Runtime.Entry, dependencies = m.Runtime.Dependencies ?? "",
+            environment = m.Runtime.Environment ?? "auto", pythonPath = m.Runtime.PythonPath },
+        minHubVersion = m.MinHubVersion, maxHubVersion = m.MaxHubVersion,
+        compatible = HubCompatibility.IsSupported(m.MinHubVersion, m.MaxHubVersion),
         argsSpec = m.ArgsSpec, canRollback = Directory.Exists(Previous(m.Id))
     };
 
@@ -104,6 +128,7 @@ public sealed class PluginService(string root, IToolRegistry registry, JsonSeria
             {
                 case "export": return Export(id, PathInput());
                 case "enable":
+                    HubCompatibility.Require(m);
                     if (!enabled && tool != null) throw Conflict(id);
                     if (!enabled) registry.AddTool(Definition(m));
                     return View(m, true);
@@ -154,6 +179,7 @@ public sealed class PluginService(string root, IToolRegistry registry, JsonSeria
 
     private object Switch(PluginManifest m, string source, bool enabled, bool rollback)
     {
+        HubCompatibility.Require(m);
         var current = Current(m.Id);
         var previous = Previous(m.Id);
         var backup = Temporary();

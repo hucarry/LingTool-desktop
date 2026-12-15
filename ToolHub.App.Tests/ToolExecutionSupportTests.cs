@@ -94,6 +94,25 @@ public sealed class ToolExecutionSupportTests
     }
 
     [Fact]
+    public void StrictPythonFailureStopsDirectRunEvenWithOverride()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            File.WriteAllText(Path.Combine(dir.FullName, "plugin.json"),
+                """{"runtime":{"type":"python","environment":"isolated"}}""");
+            var support = new ToolExecutionSupport(new StubRegistry(), new PluginEnvironmentService(dir.FullName, _ => dir.FullName));
+            var sent = new List<object>();
+            var tool = new RunnableTool { Id = "demo", Type = "python", Name = "demo", Path = "main.py", Cwd = dir.FullName };
+            Assert.False(support.TryBuildResolvedRunCommand(CreateContext(sent), tool,
+                new Dictionary<string, string?>(), "python", out var command));
+            Assert.Null(command);
+            Assert.Contains("修复", Assert.IsType<ErrorMessage>(Assert.Single(sent)).Message);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
     public void TryBuildResolvedRunCommand_ShouldComposeCommandRun()
     {
         var sent = new List<object>();

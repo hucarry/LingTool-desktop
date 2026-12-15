@@ -5,11 +5,12 @@ using ToolHub.App.Models;
 
 namespace ToolHub.App;
 
-internal sealed record PluginRuntime(string Type, string Entry, string? Dependencies = null);
+internal sealed record PluginRuntime(string Type, string Entry, string? Dependencies = null,
+    string? Environment = null, string? PythonPath = null);
 
 internal sealed record PluginManifest(string Id, string Name, string Version, PluginRuntime Runtime,
     string? Author = null, string? Category = null, string? Description = null, string? Icon = null,
-    ArgsSpecV1? ArgsSpec = null);
+    ArgsSpecV1? ArgsSpec = null, string? MinHubVersion = null, string? MaxHubVersion = null);
 
 internal static class PluginPackage
 {
@@ -72,6 +73,11 @@ internal static class PluginPackage
             m.ArgsSpec?.Argv?.Any(t => t == null) == true ||
             m.ArgsSpec is { Version: not 1 } or { Fields: null } or { Argv: null })
             throw new InvalidDataException("请检查插件名称、版本、运行时及 argsSpec。");
+        _ = HubCompatibility.IsSupported(m.MinHubVersion, m.MaxHubVersion);
+        if (m.Runtime.Environment is not (null or "auto" or "shared" or "isolated" or "custom") ||
+            (m.Runtime.Environment == "custom" && string.IsNullOrWhiteSpace(m.Runtime.PythonPath)) ||
+            (m.Runtime.Type != "python" && (m.Runtime.Environment != null || m.Runtime.PythonPath != null)))
+            throw new InvalidDataException("请检查 Python 环境策略及解释器路径。");
         ExistingFile(root, m.Runtime.Entry);
         if (!string.IsNullOrEmpty(m.Runtime.Dependencies)) ExistingFile(root, m.Runtime.Dependencies);
         var icon = "";

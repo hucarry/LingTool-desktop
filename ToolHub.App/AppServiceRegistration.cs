@@ -26,6 +26,8 @@ internal static class AppServiceRegistration
         services.AddSingleton(sendMessage);
         services.AddSingleton(_ => new ToolRegistry(toolsFilePath, jsonOptions));
         services.AddSingleton<IToolRegistry>(p => p.GetRequiredService<ToolRegistry>());
+        services.AddHttpClient("PluginRepository")
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddHttpClient("AiClient", client =>
         {
             client.Timeout = TimeSpan.FromSeconds(45);
@@ -60,15 +62,20 @@ internal static class AppServiceRegistration
         services.AddSingleton<BackgroundTaskSupervisor>();
         var platformRoot = Path.Combine(appRoot, ".toolhub");
         services.AddSingleton(p => new PluginService(platformRoot, p.GetRequiredService<IToolRegistry>(), jsonOptions));
-        services.AddSingleton(p => new PluginEnvironmentService(platformRoot, p.GetRequiredService<PluginService>().GetRoot));
+        services.AddSingleton(p => new PluginRepositoryService(platformRoot, p.GetRequiredService<PluginService>(),
+            p.GetRequiredService<IHttpClientFactory>()));
+        services.AddSingleton(_ => new PluginStudioService(platformRoot));
+        services.AddSingleton(p => new PluginEnvironmentService(platformRoot, p.GetRequiredService<PluginService>().GetRuntimeRoot));
         services.AddSingleton(p => new WorkflowService(platformRoot, p.GetRequiredService<IToolRegistry>(),
-            p.GetRequiredService<PluginEnvironmentService>().ResolvePython));
+            p.GetRequiredService<PluginEnvironmentService>().ResolveForRun));
         services.AddSingleton(p => new CatalogSnapshots(platformRoot, p.GetRequiredService<ToolRegistry>()));
         services.AddSingleton<ToolAssistantService>();
         services.AddSingleton<IMessageRouteRegistrar>(p => new PlatformMessageHandlers(
             p.GetRequiredService<BackgroundTaskSupervisor>(), new Dictionary<string, PlatformAction>
             {
                 ["catalog"] = (action, input, token) => p.GetRequiredService<CatalogSnapshots>().HandleAsync(action, input, token),
+                ["repository"] = (action, input, token) => p.GetRequiredService<PluginRepositoryService>().HandleAsync(action, input, token),
+                ["studio"] = (action, input, token) => p.GetRequiredService<PluginStudioService>().HandleAsync(action, input, token),
                 ["plugins"] = (action, input, _) => Task.FromResult(p.GetRequiredService<PluginService>().Handle(action, input)),
                 ["runtimes"] = (action, input, token) => p.GetRequiredService<PluginEnvironmentService>().HandleAsync(action, input, token),
                 ["workflows"] = (action, input, token) => p.GetRequiredService<WorkflowService>().HandleAsync(action, input, token),

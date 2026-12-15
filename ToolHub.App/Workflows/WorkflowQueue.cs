@@ -3,11 +3,12 @@ namespace ToolHub.App;
 public sealed partial class WorkflowService
 {
     // Queue state and history snapshots are protected by gate. Never await under the lock.
-    private sealed class Job(WorkflowRun run, List<PlannedStep> plan, CancellationToken token)
+    private sealed class Job(WorkflowRun run, List<PlannedStep> plan, int maxParallel, CancellationToken token)
     {
         public WorkflowRun Run = run;
         public readonly List<PlannedStep> Plan = plan;
         public readonly CancellationTokenSource Source = CancellationTokenSource.CreateLinkedTokenSource(token);
+        public readonly int MaxParallel = maxParallel;
         public bool Paused;
     }
 
@@ -33,14 +34,30 @@ public sealed partial class WorkflowService
         return flow with { Variables = values };
     }
 
-    private WorkflowRun[] Enqueue(WorkflowDefinition[] flows, CancellationToken token)
+    private WorkflowRun[] Enqueue(WorkflowDefinition[] flows, CancellationToken token, WorkflowRun? prior = null)
     {
         if (queue.Count + flows.Length > 100) throw new InvalidOperationException("队列已满 / Queue full (100)");
         // Validate the entire batch before making any job visible.
         var plans = flows.Select(flow => WorkflowPlan.Build(flow, registry)).ToArray();
+        if (prior != null) ValidateRecovery(prior, flows[0], plans[0]);
         var jobs = flows.Select((flow, i) => new Job(new WorkflowRun(Guid.NewGuid().ToString("N"), flow.Id, flow.Name,
-            plans[i].Select(p => new StepResult(p.Step.Id, p.Step.ToolId, p.Step.Name)).ToArray())
-            { Variables = flow.Variables, Status = "queued" }, plans[i], token)).ToArray();
+            plans[i].Select((p, index) => prior?.Steps[index] is { Status: "succeeded" } saved ? saved :
+                new StepResult(p.Step.Id, p.Step.ToolId, p.Step.Name) { PluginVersion = p.PluginVersion }).ToArray())
+            { Variables = flow.Variables, Status = "queued" }, plans[i], flow.MaxParallel, token)).ToArray();
+        try
+        {
+            for (var i = 0; i < jobs.Length; i++) fingerprints[jobs[i].Run.RunId] = Fingerprint(flows[i]);
+            SaveQueue(queue.Concat(jobs));
+        }
+        catch
+        {
+            foreach (var job in jobs)
+            {
+                fingerprints.Remove(job.Run.RunId);
+                job.Source.Dispose();
+            }
+            throw;
+        }
         foreach (var job in jobs)
         {
             queue.Add(job);
@@ -78,6 +95,7 @@ public sealed partial class WorkflowService
                 }
             }
         }
+        if (action != "cancel" && queue.Count > 0) SaveQueue(queue);
         wake.TrySetResult();
         wake = new(TaskCreationOptions.RunContinuationsAsynchronously);
         Pump();
@@ -87,9 +105,9 @@ public sealed partial class WorkflowService
     {
         lock (gate)
         {
-            if (job == current || !queue.Contains(job)) return;
+            if (disposed || job == current || !queue.Contains(job)) return;
             Complete(job, job.Run with { Status = "cancelled", FinishedAt = DateTimeOffset.UtcNow,
-                Steps = job.Run.Steps.Select(s => s with { Status = "skipped" }).ToArray() });
+                Steps = job.Run.Steps.Select(s => s.Status == "succeeded" ? s : s with { Status = "skipped" }).ToArray() });
         }
     }
 
@@ -104,10 +122,12 @@ public sealed partial class WorkflowService
                 if (!paused && !job.Paused)
                 {
                     Update(job, snapshot with { Status = "running" });
+                    SaveQueue(queue);
                     return;
                 }
-                Update(job, snapshot with { Status = "paused", Steps = snapshot.Steps.Select(s =>
-                    s.Status == "running" ? s with { Status = "pending", Attempts = s.Attempts - 1 } : s).ToArray() });
+                Update(job, snapshot with { Status = "paused", Steps = snapshot.Steps.Select((s, i) =>
+                    s.Status == "running" && job.Run.Steps[i].Status != "running" ? s with { Status = "pending", Attempts = s.Attempts - 1 } : s).ToArray() });
+                SaveQueue(queue);
                 signal = wake.Task;
             }
             await signal.WaitAsync(job.Source.Token);
@@ -125,10 +145,18 @@ public sealed partial class WorkflowService
         _ = Task.Run(async () =>
         {
             WorkflowRun final;
-            try { final = await runner.ExecuteAsync(run, job.Plan, run.Variables, snapshot => Checkpoint(job, snapshot), job.Source.Token); }
-            catch (Exception ex) { final = run with { Status = "failed", Error = ex.Message, FinishedAt = DateTimeOffset.UtcNow }; }
+            try { final = await runner.ExecuteAsync(run, job.Plan, run.Variables, snapshot => Checkpoint(job, snapshot), job.Source.Token, job.MaxParallel); }
+            catch (Exception ex)
+            {
+                lock (gate) final = job.Run with { Status = "failed", Error = ex.Message, FinishedAt = DateTimeOffset.UtcNow };
+            }
             lock (gate)
             {
+                if (disposed)
+                {
+                    job.Source.Dispose();
+                    return;
+                }
                 current = null;
                 Complete(job, final);
                 Pump();
@@ -141,12 +169,15 @@ public sealed partial class WorkflowService
         Update(job, final);
         queue.Remove(job);
         job.Source.Dispose();
-        var completed = history.Where(r => r.FinishedAt != null).OrderByDescending(r => r.FinishedAt).ToList();
-        foreach (var old in completed.Skip(50)) history.Remove(old);
-        try { Write("history.json", completed.Take(50).ToList()); }
+        try
+        {
+            // Commit the terminal record first. Reload de-duplicates by run ID after a crash.
+            SaveHistory(history);
+            SaveQueue(queue);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Update(job, final with { Error = "历史保存失败 / History write failed: " + ex.Message });
+            Update(job, final with { Error = "保存失败 / Persistence failed: " + ex.Message });
         }
     }
 
@@ -154,8 +185,15 @@ public sealed partial class WorkflowService
     {
         lock (gate)
         {
+            if (disposed) return;
             disposed = true;
-            Control("cancel", null);
+            timer?.Dispose();
+            // Leave durable checkpoints intact. Late callbacks must not overwrite a reopened store.
+            foreach (var job in queue)
+            {
+                if (job == current) job.Source.Cancel();
+                else job.Source.Dispose();
+            }
         }
     }
 }
