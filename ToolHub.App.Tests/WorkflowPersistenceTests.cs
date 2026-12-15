@@ -10,7 +10,21 @@ public sealed class WorkflowPersistenceTests : IDisposable
     private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("workflow-persistence-");
     private string Store(string file) => Path.Combine(root.FullName, "workflows", file);
     private WorkflowService Open() => new(root.FullName, new Registry(root.FullName), _ => null);
-    public void Dispose() => root.Delete(true);
+    public void Dispose()
+    {
+        for (var i = 0; i < 20 && root.Exists; i++)
+        {
+            try
+            {
+                root.Delete(true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(50);
+            }
+        }
+    }
 
     private static async Task<JsonElement> Call(WorkflowService service, string action, object? input = null) =>
         (JsonElement)await service.HandleAsync(action, JsonSerializer.SerializeToElement(input ?? new { }), default);
