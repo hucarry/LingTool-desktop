@@ -29,7 +29,7 @@ function Should-FallbackToOfflineHostRegression([string]$message) {
         return $false
     }
 
-    return $message -match 'NU1301|project\.assets\.json|Unable to load the service index|repository signatures|restore'
+    return $message -match 'NU1301|NETSDK1004|NETSDK1064|project\.assets\.json|Unable to load the service index|repository signatures|Failed to restore'
 }
 
 function Invoke-HostRegressionChecks() {
@@ -37,8 +37,10 @@ function Invoke-HostRegressionChecks() {
     if (Test-Path $standardTestProject) {
         try {
             Run-Step 'Run host regression checks (dotnet test)' {
-                dotnet test $standardTestProject -c Debug
-                Assert-LastExitCode 'dotnet test host regression checks'
+                dotnet test $standardTestProject -c Debug | Tee-Object -Variable testOutput | Out-Host
+                if ($LASTEXITCODE -ne 0) {
+                    throw ("Host tests exited with $LASTEXITCODE`n" + ($testOutput -join "`n"))
+                }
             }
             return
         }

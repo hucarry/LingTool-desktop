@@ -39,3 +39,7 @@ run_error.txt
 
 # OS artifacts
 .DS_Store
+
+/.toolhub/
+/frontend/test-results/
+/frontend/playwright-report/

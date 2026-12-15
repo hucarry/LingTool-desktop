@@ -12,6 +12,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
     ...devices['Desktop Chrome'],
+    launchOptions: { executablePath: process.env.TOOLHUB_BROWSER },
   },
   webServer: {
     command: 'npm run dev -- --host 127.0.0.1 --port 4173',
